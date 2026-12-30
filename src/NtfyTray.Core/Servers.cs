@@ -24,6 +24,13 @@ public static class Servers
         return url.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
 
+    /// <summary>
+    /// A saved address, tidied. One that cannot be read is kept as it is rather than replaced, so
+    /// its login is never sent to another host.
+    /// </summary>
+    public static string Saved(string? address) =>
+        Normalize(address) ?? (string.IsNullOrWhiteSpace(address) ? Default : address.Trim());
+
     /// <summary>A username and password, or without a username an access token.</summary>
     public static AuthenticationHeaderValue? Login(string? user, string? secret)
     {

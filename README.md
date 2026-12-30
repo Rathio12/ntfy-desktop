@@ -14,7 +14,7 @@ It is not affiliated with or endorsed by ntfy.
 | System | Status |
 |--------|--------|
 | Windows 10 (1809) or newer | Tested on Windows 11 |
-| macOS 13 or newer | **Not tested on a Mac yet.** Built by CI only |
+| macOS 13 or newer | Source only, **not tested on a Mac** |
 
 ## Features
 
@@ -31,14 +31,12 @@ Download from the [latest release](https://github.com/Rathio12/ntfy-desktop/rele
 **Windows:** download `ntfy-desktop-setup.exe` and run it. No .NET install is needed. The app is not
 code-signed, so Windows may warn about it. Remove it under Settings, Apps.
 
-**macOS:** needs an Apple Silicon Mac (M1 or newer). Unzip the download, move `ntfy-desktop.app` to
-Applications and open it. It is not notarized, so allow it under System Settings,
-Privacy & Security.
+**macOS:** there is no Mac download at the moment. The app can be built from source (see Build).
 
 ### Security warnings
 
-The downloads are not signed with a paid certificate, so Windows SmartScreen and macOS
-Gatekeeper warn about them the first time. On Windows choose **More info**, then **Run anyway**.
+The downloads are not signed with a paid certificate, so Windows SmartScreen
+warns about them the first time. Choose **More info**, then **Run anyway**.
 To check that a download was built by this repository from this source:
 
     gh attestation verify ntfy-desktop-windows-x64.zip --repo Rathio12/ntfy-desktop

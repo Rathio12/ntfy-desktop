@@ -10,8 +10,7 @@
 
 **Windows:** download and run `ntfy-desktop-setup.exe`. The zip is what the app updates itself from. The app is not code-signed, so Windows may warn you.
 
-**macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**. Unzip,
-move the app to Applications, and on first launch allow it under System Settings, Privacy & Security.
+**macOS:** no download in this release; the app can be built from source.
 
 ## 1.0.0
 

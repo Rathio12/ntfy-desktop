@@ -15,7 +15,7 @@ public sealed class Topic
     /// <summary>Puts topics saved without a server on the default one. True if any changed.</summary>
     public static bool Adopt(IEnumerable<Topic> topics, string? defaultServer)
     {
-        var server = Servers.Normalize(defaultServer) ?? Servers.Default;
+        var server = Servers.Saved(defaultServer);
         var changed = false;
         foreach (var topic in topics.Where(t => string.IsNullOrEmpty(t.Server)))
         {

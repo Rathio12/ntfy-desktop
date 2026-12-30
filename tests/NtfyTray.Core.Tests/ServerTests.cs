@@ -132,7 +132,7 @@ public class ServerTests
                     {
                         Content = new StringContent($$"""
                             {"id":"o","time":100,"event":"open"}
-                            {"id":"{{host}}","time":101,"event":"message","topic":"x"}
+                            {"id":"{{host}}","time":101,"event":"message","topic":"{{(host == "one" ? "a" : "b")}}"}
 
                             """),
                     };

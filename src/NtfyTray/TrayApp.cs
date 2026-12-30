@@ -36,6 +36,8 @@ sealed class TrayApp : ApplicationContext
 
         if (settings.Upgrade()) Store.Save("settings.json", settings);
 
+        feed.Adopt(settings.Server);
+
         window = new MainForm(settings, feed);
         _ = window.Handle; // Creates the UI thread context that everything below posts to.
         var ui = SynchronizationContext.Current!;

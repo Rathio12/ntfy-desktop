@@ -20,6 +20,11 @@ public static class Display
         return emojis.Length == 0 ? title : $"{emojis} {title}";
     }
 
+    /// <summary>The topic, and its server when that is not ntfy.sh.</summary>
+    public static string Source(NtfyMessage m) => m.Server is null or Servers.Default
+        ? m.Topic
+        : $"{m.Topic} on {m.Server[(m.Server.IndexOf("//", StringComparison.Ordinal) + 2)..]}";
+
     public static string PlainTags(NtfyMessage m) =>
         string.Join(", ", (m.Tags ?? []).Where(t => !Emojis.ContainsKey(t)));
 

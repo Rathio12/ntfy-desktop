@@ -38,6 +38,7 @@ sealed class App : Application
         }
 
         if (settings.Upgrade()) MacStore.Save("settings.json", settings);
+        feed.Adopt(settings.Server);
         var window = new MainWindow(settings, feed);
         var popups = new Popups(settings, window.Screens);
         window.Screens.Changed += (_, _) => popups.Arrange();

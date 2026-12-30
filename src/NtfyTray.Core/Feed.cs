@@ -22,8 +22,10 @@ public sealed partial class Feed
     public bool Add(NtfyMessage m, string? server = null)
     {
         // since= is inclusive, so every reconnect repeats the newest message.
-        if (Seen.Contains(m.Id) || Messages.Any(x => x.Id == m.Id)) return false;
-        Seen.Add(m.Id);
+        // Ids are only unique on the server that made them.
+        var key = server is null ? m.Id : Key(server, m.Id);
+        if (Seen.Contains(key) || Messages.Any(x => x.Id == m.Id && x.Server == m.Server)) return false;
+        Seen.Add(key);
         if (Seen.Count > Limit * 2) Seen.RemoveRange(0, Seen.Count - Limit * 2);
         Messages.Insert(0, m);
         if (Messages.Count > Limit) Messages.RemoveRange(Limit, Messages.Count - Limit);
@@ -35,9 +37,20 @@ public sealed partial class Feed
     public void Clear()
     {
         // History saved by an older version has no Seen list.
-        Seen.AddRange(Messages.Select(m => m.Id).Except(Seen));
+        Seen.AddRange(Messages.Select(m => m.Server is null ? m.Id : Key(m.Server, m.Id)).Except(Seen));
         Messages.Clear();
     }
+
+    /// <summary>History from before there were several servers belongs to the default one.</summary>
+    public void Adopt(string server)
+    {
+        if (Cursors.Count > 0 || Since == 0) return;
+        Cursors[server] = Since;
+        Seen = Seen.Concat(Messages.Select(m => m.Id)).Distinct().Select(id => Key(server, id)).ToList();
+        foreach (var message in Messages) message.Server ??= server;
+    }
+
+    static string Key(string server, string id) => $"{server} {id}";
 
     public void Opened(long serverTime, string server)
     {

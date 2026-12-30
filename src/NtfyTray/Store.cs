@@ -38,7 +38,7 @@ sealed class Settings
     /// <summary>Brings settings saved by an earlier version up to date.</summary>
     public bool Upgrade()
     {
-        var server = Servers.Normalize(Server) ?? Servers.Default;
+        var server = Servers.Saved(Server);
         var changed = server != Server;
         Server = server;
         changed |= Topic.Adopt(Topics, Server);

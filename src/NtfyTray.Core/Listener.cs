@@ -61,7 +61,7 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
                     request, HttpCompletionOption.ResponseHeadersRead, current.Token);
                 if (response.IsSuccessStatusCode)
                 {
-                    await Read(server, response, current);
+                    await Read(server, topics, response, current);
                     wait = 2;
                 }
                 else if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden &&
@@ -136,7 +136,7 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
         return true;
     }
 
-    async Task Read(string server, HttpResponseMessage response, CancellationTokenSource current)
+    async Task Read(string server, string[] topics, HttpResponseMessage response, CancellationTokenSource current)
     {
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(current.Token));
         long openedAt = 0;
@@ -159,6 +159,8 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
             }
             else if (message?.Event == "message")
             {
+                // A server only speaks for the topics asked of it.
+                if (!topics.Contains(message.Topic)) continue;
                 message.Server = server; // Where it came from; never taken from the server's own words.
                 if (!feed.Add(message, server)) continue;
                 var missed = message.Time < openedAt;

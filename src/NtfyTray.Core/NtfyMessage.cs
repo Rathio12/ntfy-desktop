@@ -37,6 +37,8 @@ public sealed class NtfyAttachment
 {
     public string? Name { get; set; }
     public string? Url { get; set; }
+    public string? Type { get; set; }
+    public long? Size { get; set; }
 }
 
 public sealed class NtfyAction
@@ -44,4 +46,8 @@ public sealed class NtfyAction
     public string? Action { get; set; }
     public string? Label { get; set; }
     public string? Url { get; set; }
+    public string? Method { get; set; }
+    public Dictionary<string, string>? Headers { get; set; }
+    public string? Body { get; set; }
+    public bool Clear { get; set; }
 }

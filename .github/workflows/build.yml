@@ -42,27 +42,10 @@ jobs:
           name: ntfy-desktop-windows-x64
           path: dist
 
-  # Apple Silicon only: Intel Macs are not supported.
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        with:
-          dotnet-version: 10.0.x
-      # Zipped here because artifacts do not keep the executable bit.
-      - run: APP_VERSION="${APP_VERSION#v}" sh src/NtfyTray.Mac/build-app.sh
-      # Zipped here because artifacts do not keep the executable bit.
-      - run: cp LICENSE NOTICE dist-mac/ && cd dist-mac && zip -qry ../ntfy-desktop-osx-arm64.zip .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ntfy-desktop-osx-arm64
-          path: ntfy-desktop-osx-arm64.zip
-
   # Once dev passes, opens a pull request to main and merges it by moving main to the tested
   # commit, so main only ever holds commits that were built on dev.
   promote:
-    needs: [windows, macos]
+    needs: [windows]
     if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
@@ -93,7 +76,7 @@ jobs:
   # Small package updates go into dev by themselves once the tests and builds pass. Major
   # versions and workflow actions wait for a person, because releases update users' PCs.
   automerge:
-    needs: [windows, macos]
+    needs: [windows]
     if: github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:

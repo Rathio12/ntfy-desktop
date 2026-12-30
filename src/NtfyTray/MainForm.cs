@@ -46,8 +46,8 @@ sealed class MainForm : Form
         ForeColor = Theme.Text;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(980, 640);
-        MinimumSize = new Size(760, 610);
+        ClientSize = new Size(980, 680);
+        MinimumSize = new Size(760, 650);
         StartPosition = FormStartPosition.CenterScreen;
         using (var icon = Notifier.Draw(32, unread: false)) Icon = Icon.FromHandle(icon.GetHicon());
 
@@ -120,6 +120,14 @@ sealed class MainForm : Form
         var startup = new Toggle { Text = "Start with Windows", Checked = Store.StartsAtLogin, Enabled = Store.Override is null };
         startup.CheckedChanged += (_, _) => Store.StartsAtLogin = startup.Checked;
         Row(startup, 28);
+
+        var update = new Toggle { Text = "Update automatically", Checked = settings.AutoUpdate };
+        update.CheckedChanged += (_, _) =>
+        {
+            settings.AutoUpdate = update.Checked;
+            Store.Save("settings.json", settings);
+        };
+        Row(update, 28);
 
         token.Box.UseSystemPasswordChar = true;
         token.Box.PlaceholderText = "Only for reserved topics";

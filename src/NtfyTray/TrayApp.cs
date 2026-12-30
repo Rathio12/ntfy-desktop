@@ -24,6 +24,7 @@ sealed class TrayApp : ApplicationContext
     bool refusalShown;
     readonly Forwarder forwarder = new(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
     bool webhookFailureShown;
+    SelfUpdate? selfUpdate;
 
     public TrayApp(bool showWindow, EventWaitHandle showSignal)
     {
@@ -124,6 +125,9 @@ sealed class TrayApp : ApplicationContext
 
         ThreadPool.RegisterWaitForSingleObject(
             showSignal, (_, _) => ui.Post(_ => ShowWindow(), null), null, Timeout.Infinite, false);
+
+        // Restarting is held back while an alert is showing or the window is in use.
+        selfUpdate = new SelfUpdate(() => settings.AutoUpdate, () => popups.IsEmpty && !window.Visible, Exit);
 
         Run();
         if (showWindow || firstRun) ShowWindow();

@@ -8,6 +8,12 @@ static class Program
         var name = Store.Override is null ? "ntfy-desktop" : "ntfy-desktop.Test";
         using var mutex = new Mutex(true, name, out var first);
         using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Show");
+        if (!first && args.Contains("--updated"))
+        {
+            // Started by the version being replaced, which is still closing.
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first)
         {
             // Already running: ask that copy to open its window.

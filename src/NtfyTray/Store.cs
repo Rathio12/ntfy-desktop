@@ -14,6 +14,7 @@ sealed class Settings
     public bool StickyPopups { get; set; } = true;
     /// <summary>Device name of the screen for those popups; null means the main screen.</summary>
     public string? PopupScreen { get; set; }
+    public bool AutoUpdate { get; set; } = true;
     /// <summary>Encrypted for the current Windows user.</summary>
     public string? ProtectedToken { get; set; }
 

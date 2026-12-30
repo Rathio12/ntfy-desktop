@@ -47,9 +47,9 @@ sealed class WebhookWindow : Window
     void Add()
     {
         var url = address.Text?.Trim() ?? "";
-        if (!Display.IsWebLink(url))
+        if (!Webhook.IsAllowed(url))
         {
-            result.Text = "Enter a web address that starts with https://";
+            result.Text = "Enter an address that starts with https://";
             return;
         }
         var hook = new WebhookSetting { Url = url, MinPriority = Levels[level.SelectedIndex].Priority };

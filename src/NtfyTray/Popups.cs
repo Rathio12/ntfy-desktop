@@ -16,6 +16,8 @@ sealed class Popups(Settings settings)
     Screen Target => Screen.AllScreens.FirstOrDefault(s => s.DeviceName == settings.PopupScreen)
         ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
 
+    public bool IsEmpty => forms.Count == 0;
+
     public void Show(NtfyMessage message)
     {
         if (message.Priority <= 1) return; // Minimum priority never pops up, as on the phone.

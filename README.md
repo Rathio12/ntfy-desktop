@@ -45,6 +45,13 @@ To check that a download was built by this repository from this source:
 
 Then type your topic name and press Add. Closing the window keeps the app running.
 
+## Updates
+
+On Windows the installed app looks for a new release when it starts and once a day. It checks the
+download against the release's checksum, waits until no alert is showing and the window is closed,
+then restarts into the new version. Turn this off with **Update automatically**. The Mac app only
+tells you that a new version is out.
+
 ## Priorities
 
 | Priority | Popup | Sound |
@@ -77,11 +84,8 @@ each post it. Muted topics are not forwarded.
 
 Needs the .NET 10 SDK.
 
-    dotnet test tests/NtfyTray.Core.Tests
-
-    # Windows
-    dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
-    copy installer\* dist\
+    # Windows: runs the tests, then makes dist\ and the zip
+    powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 
     # macOS (run on a Mac)
     sh src/NtfyTray.Mac/build-app.sh

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace NtfyTray.Core;
 
@@ -10,6 +11,11 @@ public static class Webhook
     /// <summary>Muted topics and a new topic's old backlog are never forwarded.</summary>
     public static bool Wants(int minPriority, NtfyMessage m, Topic? topic) =>
         topic is not { Muted: true } && m.Time >= (topic?.AddedAt ?? 0) && m.Priority >= minPriority;
+
+    /// <summary>The address is a secret and alerts may be too, so plain http only reaches this computer.</summary>
+    public static bool IsAllowed(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
 
     /// <summary>The request body, in the format the address expects.</summary>
     public static string Payload(string url, NtfyMessage m)
@@ -33,7 +39,7 @@ public static class Webhook
                     new
                     {
                         title = Cut(title, 256),
-                        description = Cut(body, 4096),
+                        description = Cut(Plain(body), 4096),
                         url = link,
                         color = m.Priority >= 4 ? 0xF47663 : m.Priority <= 2 ? 0x354246 : 0x4EBEA6,
                         footer = new { text = footer },
@@ -59,7 +65,7 @@ public static class Webhook
                         {
                             type = "AdaptiveCard",
                             version = "1.4",
-                            body = new[] { Block(title, "Bolder"), Block(body, "Default"), Block(footer, "Lighter") },
+                            body = new[] { Block(Plain(title), "Bolder"), Block(Plain(body), "Default"), Block(Plain(footer), "Lighter") },
                         },
                     },
                 },
@@ -80,6 +86,9 @@ public static class Webhook
         host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
         host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Escapes Markdown, so that text cannot hide a link behind other words.</summary>
+    static string Plain(string text) => Regex.Replace(text, @"[\\\[\]()*_`]", @"\$0");
+
     static object Block(string text, string weight) => new { type = "TextBlock", text = Cut(text, 4000), weight, wrap = true };
 
     static string Cut(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";
@@ -98,7 +107,7 @@ public sealed class WebhookSender(HttpClient http)
     /// <summary>Null when delivered, otherwise why not. The address is a secret, so it is never part of that.</summary>
     public async Task<string?> Send(string url, NtfyMessage message)
     {
-        if (!Display.IsWebLink(url)) return "Not a web address";
+        if (!Webhook.IsAllowed(url)) return "Not an https address";
         var payload = Webhook.Payload(url, message);
         await turn.WaitAsync();
         try

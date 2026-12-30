@@ -6,8 +6,10 @@ rid="${1:-osx-$(uname -m | sed 's/x86_64/x64/')}"
 app="../../dist-mac/ntfy-desktop.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-dotnet publish . -c Release -r "$rid" --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
+version="${VERSION:-1.0.0}"
+dotnet publish . -p:Version="$version" -c Release -r "$rid" --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 
 # The app icon, from ntfy's logo.
 icons="$(mktemp -d)/ntfy.iconset"

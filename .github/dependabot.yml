@@ -10,15 +10,20 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
-    # One branch for everything, gone as soon as it is merged.
+    # A new release has to be a week old before it is picked up.
+    cooldown:
+      default-days: 7
     groups:
       nuget:
         patterns: ['*']
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']

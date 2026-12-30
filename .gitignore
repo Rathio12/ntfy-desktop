@@ -6,3 +6,4 @@ dist-mac/
 .vs/
 TestResults/
 .github/modernize/
+ntfy-desktop-*.zip

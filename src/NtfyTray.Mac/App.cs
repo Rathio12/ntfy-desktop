@@ -121,6 +121,27 @@ sealed class App : Application
             if (e.IsAvailable) Dispatcher.UIThread.Post(listener.Restart);
         };
 
+        // The Mac app only announces a new version; replacing itself has not been tried on a Mac.
+        var own = typeof(App).Assembly.GetName().Version!;
+        var updates = new Updates(new HttpClient(), new Version(own.Major, own.Minor, own.Build));
+        Version? announced = null;
+        async void CheckForUpdate()
+        {
+            try
+            {
+                if (await updates.Check() is not { } release || release.Version == announced) return;
+                announced = release.Version;
+                var notice = AlertRouter.Notice($"Version {release.Version} is available", "Open the link to download it.", 3);
+                notice.Click = release.Page;
+                popups.Show(notice);
+            }
+            catch (Exception e) { MacStore.Log(e); }
+        }
+        var daily = new DispatcherTimer { Interval = TimeSpan.FromDays(1) };
+        daily.Tick += (_, _) => CheckForUpdate();
+        daily.Start();
+        CheckForUpdate();
+
         var stop = new CancellationTokenSource();
         var pause = new NativeMenuItem("Pause popups");
         pause.Click += (_, _) =>

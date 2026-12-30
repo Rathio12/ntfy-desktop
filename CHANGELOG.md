@@ -7,6 +7,7 @@ First release of ntfy-desktop, an unofficial desktop client for
 - Popups that stay until clicked, on the screen you choose
 - Priorities 1 to 5, with a 2 second alarm for priority 5
 - Catches up on messages sent while the computer was off
+- Forwards alerts to Discord, Slack, Microsoft Teams or any webhook, with a test button
 - Dark design
 
 **Windows:** unzip and run `Install.cmd`. The app is not code-signed, so Windows may warn you.

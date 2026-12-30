@@ -1,7 +1,8 @@
 # Contributing
 
 - Branch from `dev` and open the pull request against `dev`.
-- `main` only receives what has passed the build on `dev`. Nothing is committed to it directly.
+- `main` only receives what has passed the build on `dev`. Nothing is committed to it directly:
+  it is moved forward to the tested commit (`git push origin <commit>:main`).
 - Put behaviour in `src/NtfyTray.Core` with a test, so Windows and macOS share it.
 - macOS testers are very welcome: that app has not been run on a Mac yet.
 

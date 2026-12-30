@@ -40,8 +40,26 @@ sealed class App : Application
         var window = new MainWindow(settings, feed);
         var popups = new Popups(settings, window.Screens);
         window.Screens.Changed += (_, _) => popups.Arrange();
-        window.TestRequested += priority => popups.Show(AlertRouter.Notice(
-            priority >= 5 ? "Test alarm" : "Test popup", "This is what an alert looks like.", priority));
+        var forwarder = new Forwarder(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
+        var failureShown = false;
+        async void Forward(WebhookSetting hook, NtfyMessage message)
+        {
+            var error = await forwarder.Send(hook.Url, message);
+            if (error is null) return;
+            var name = Forwarder.Describe(hook.Url, hook.MinPriority);
+            MacStore.Log(new IOException($"Webhook {name}: {error}"));
+            if (failureShown) return;
+            failureShown = true;
+            popups.Show(AlertRouter.Notice("A webhook did not receive an alert", $"{name}. {error}.", 4));
+        }
+        window.TestRequested += priority =>
+        {
+            var test = Forwarder.TestAlert(priority);
+            popups.Show(test);
+            failureShown = false;
+            foreach (var hook in settings.Webhooks) Forward(hook, test);
+        };
+        window.WebhooksRequested += () => new WebhookWindow(settings, forwarder).ShowDialog(window);
 
         var router = new AlertRouter();
         var paused = false;
@@ -81,7 +99,12 @@ sealed class App : Application
         };
         listener.Received += (message, missed) =>
         {
-            var action = router.Route(message, missed, settings.Topics.FirstOrDefault(t => t.Name == message.Topic), paused);
+            var topic = settings.Topics.FirstOrDefault(t => t.Name == message.Topic);
+            foreach (var hook in settings.Webhooks)
+            {
+                if (Webhook.Wants(hook.MinPriority, message, topic)) Forward(hook, message);
+            }
+            var action = router.Route(message, missed, topic, paused);
             if (action == CatchUpAction.Show) popups.Show(message);
             else if (action == CatchUpAction.Summarize) popups.Show(AlertRouter.Summary());
             MacStore.Save("history.json", feed);

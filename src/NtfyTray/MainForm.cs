@@ -32,6 +32,7 @@ sealed class MainForm : Form
     public event Action? HistoryCleared;
     public event Action? ScreenChanged;
     public event Action<int>? TestRequested;
+    public event Action? WebhooksRequested;
 
     public MainForm(Settings settings, Feed feed)
     {
@@ -46,7 +47,7 @@ sealed class MainForm : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(980, 640);
-        MinimumSize = new Size(760, 560);
+        MinimumSize = new Size(760, 610);
         StartPosition = FormStartPosition.CenterScreen;
         using (var icon = Notifier.Draw(32, unread: false)) Icon = Icon.FromHandle(icon.GetHicon());
 
@@ -126,6 +127,10 @@ sealed class MainForm : Form
         token.Box.Leave += (_, _) => SaveToken();
         Row(Caption("Access token"), 20, 2);
         Row(token, 32);
+
+        var hooks = new FlatButton { Text = "Webhooks…" };
+        hooks.Click += (_, _) => WebhooksRequested?.Invoke();
+        Row(hooks, 30);
 
         var tests = new TableLayoutPanel { ColumnCount = 2 };
         tests.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));

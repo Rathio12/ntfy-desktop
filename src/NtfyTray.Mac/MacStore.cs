@@ -11,6 +11,13 @@ sealed class Settings
     /// <summary>Kept in settings.json, which only the current user can read.</summary>
     public string? Token { get; set; }
     public string? PopupScreen { get; set; }
+    public List<WebhookSetting> Webhooks { get; set; } = [];
+}
+
+sealed class WebhookSetting
+{
+    public string Url { get; set; } = "";
+    public int MinPriority { get; set; } = 1;
 }
 
 static class MacStore

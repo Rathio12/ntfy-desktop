@@ -22,6 +22,7 @@ sealed class MainWindow : Window
     public event Action? TopicsChanged;
     public event Action? HistoryCleared;
     public event Action<int>? TestRequested;
+    public event Action? WebhooksRequested;
     public bool Quitting { get; set; }
 
     public MainWindow(Settings settings, Feed feed)
@@ -83,7 +84,8 @@ sealed class MainWindow : Window
         tests.Children.Add(Ui.Button("Test popup", () => TestRequested?.Invoke(3)));
         tests.Children.Add(Ui.Button("Test alarm", () => TestRequested?.Invoke(5)));
 
-        var bottom = new StackPanel { Spacing = 8, Children = { screen, login, token, tests } };
+        var hooks = Ui.Button("Webhooks…", () => WebhooksRequested?.Invoke());
+        var bottom = new StackPanel { Spacing = 8, Children = { screen, login, token, hooks, tests } };
         var heading = Ui.Label("Topics", 18, bold: true);
         var panel = new DockPanel { Margin = new Thickness(14) };
         foreach (var (control, dock) in new (Control, Dock)[] { (heading, Dock.Top), (entry, Dock.Top), (bottom, Dock.Bottom) })

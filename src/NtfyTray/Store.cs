@@ -17,21 +17,39 @@ sealed class Settings
     /// <summary>Encrypted for the current Windows user.</summary>
     public string? ProtectedToken { get; set; }
 
-    public string? GetToken()
+    public List<WebhookSetting> Webhooks { get; set; } = [];
+
+    public string? GetToken() => Secret.Read(ProtectedToken);
+    public void SetToken(string token) => ProtectedToken = Secret.Protect(token);
+}
+
+sealed class WebhookSetting
+{
+    /// <summary>A webhook address is a password in itself, so it is stored encrypted.</summary>
+    public string? ProtectedUrl { get; set; }
+    public int MinPriority { get; set; } = 1;
+
+    public string? GetUrl() => Secret.Read(ProtectedUrl);
+    public void SetUrl(string url) => ProtectedUrl = Secret.Protect(url);
+}
+
+/// <summary>Encryption only the current Windows user can undo.</summary>
+static class Secret
+{
+    public static string? Read(string? stored)
     {
-        if (string.IsNullOrEmpty(ProtectedToken)) return null;
+        if (string.IsNullOrEmpty(stored)) return null;
         try
         {
-            var bytes = ProtectedData.Unprotect(
-                Convert.FromBase64String(ProtectedToken), null, DataProtectionScope.CurrentUser);
+            var bytes = ProtectedData.Unprotect(Convert.FromBase64String(stored), null, DataProtectionScope.CurrentUser);
             return Encoding.UTF8.GetString(bytes);
         }
         catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
     }
 
-    public void SetToken(string token) =>
-        ProtectedToken = token.Length == 0 ? null : Convert.ToBase64String(ProtectedData.Protect(
-            Encoding.UTF8.GetBytes(token), null, DataProtectionScope.CurrentUser));
+    public static string? Protect(string value) =>
+        value.Length == 0 ? null : Convert.ToBase64String(ProtectedData.Protect(
+            Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
 }
 
 /// <summary>Settings and history on disk, and the start-at-login registry entry.</summary>

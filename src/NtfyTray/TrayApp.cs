@@ -22,6 +22,8 @@ sealed class TrayApp : ApplicationContext
     // Says so on screen when alerts have not been arriving for a while.
     readonly System.Windows.Forms.Timer offline = new() { Interval = 5 * 60 * 1000 };
     bool refusalShown;
+    readonly Forwarder forwarder = new(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
+    bool webhookFailureShown;
 
     public TrayApp(bool showWindow, EventWaitHandle showSignal)
     {
@@ -41,10 +43,19 @@ sealed class TrayApp : ApplicationContext
 
         popups = new Popups(settings);
         window.ScreenChanged += popups.Move;
-        window.TestRequested += priority => Notify(AlertRouter.Notice(
-            priority >= 5 ? "Test alarm" : "Test popup",
-            priority >= 5 ? "This is how a priority 5 alert looks and sounds." : "This is what a notification looks like.",
-            priority));
+        window.TestRequested += priority =>
+        {
+            var test = Forwarder.TestAlert(priority);
+            Notify(test);
+            // A test goes to every webhook, whatever priority it is set to.
+            webhookFailureShown = false;
+            foreach (var hook in settings.Webhooks) Forward(hook, test);
+        };
+        window.WebhooksRequested += () =>
+        {
+            using var dialog = new WebhookDialog(settings, forwarder);
+            dialog.ShowDialog(window);
+        };
 
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("NtfyTray/1.0");
@@ -154,9 +165,27 @@ sealed class TrayApp : ApplicationContext
                 break;
         }
 
+        // Popups being paused does not stop the webhooks.
+        foreach (var hook in settings.Webhooks)
+        {
+            if (Webhook.Wants(hook.MinPriority, message, topic)) Forward(hook, message);
+        }
+
         SaveHistory();
         window.RefreshMessages();
         if (!window.ContainsFocus) tray.Icon = unreadIcon;
+    }
+
+    async void Forward(WebhookSetting hook, NtfyMessage message)
+    {
+        if (hook.GetUrl() is not { } url) return;
+        var error = await forwarder.Send(url, message);
+        if (error is null) return;
+        var name = Forwarder.Describe(url, hook.MinPriority);
+        Program.Log(new IOException($"Webhook {name}: {error}"));
+        if (webhookFailureShown) return; // Once, so a dead webhook does not add a card to every alert.
+        webhookFailureShown = true;
+        Notify(AlertRouter.Notice("A webhook did not receive an alert", $"{name}. {error}.", 4));
     }
 
     void Notify(NtfyMessage message)

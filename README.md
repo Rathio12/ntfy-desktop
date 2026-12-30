@@ -21,6 +21,7 @@ It is not affiliated with or endorsed by ntfy.
 - Runs in the tray or menu bar and can start at login
 - Popups that stay until you click them, on the screen you choose
 - Catches up on messages sent while the computer was off
+- Forwards alerts to webhooks: Discord, Slack, Microsoft Teams or your own server
 - Dark design
 
 ## Install
@@ -47,6 +48,15 @@ Then type your topic name and press Add. Closing the window keeps the app runnin
 | 5 urgent | red edge, goes ahead of all others | 2 second alarm |
 
 Right-click a popup to dismiss all. A switched-off topic is silent.
+
+## Webhooks
+
+Press **Webhooks…**, paste an address and choose the lowest priority to forward. A test alert is
+sent at once and you are told whether it arrived. Discord, Slack and Teams get their own format;
+other addresses get JSON with `title`, `message`, `topic`, `priority`, `tags`, `click` and `text`.
+
+Alerts are forwarded only while this computer is awake, and two computers with the same webhook
+each post it. Muted topics are not forwarded.
 
 ## Limits
 

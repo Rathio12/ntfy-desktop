@@ -1,0 +1,48 @@
+using System.Text.Json;
+using NtfyTray.Core;
+
+namespace NtfyTray.Core.Tests;
+
+public class WebhookLookTests
+{
+    const string Logo = "https://rathio12.github.io/ntfy-desktop/ntfy-512.png";
+
+    static JsonElement Body(string url, int priority = 4) => JsonDocument.Parse(Webhook.Payload(url, new NtfyMessage
+    {
+        Time = 1798611000, Topic = "backups", Title = "Disk full", Message = "3% left", Priority = priority,
+    })).RootElement;
+
+    [Theory]
+    [InlineData("https://discord.com/api/webhooks/1/x", "avatar_url")]
+    [InlineData("https://hooks.slack.com/services/x", "icon_url")]
+    [InlineData("https://example.com/hook", "avatar_url")]
+    public void Posts_appear_as_NTFY_with_its_logo(string url, string picture)
+    {
+        var body = Body(url);
+
+        Assert.Equal("NTFY", body.GetProperty("username").GetString());
+        Assert.Equal(Logo, body.GetProperty(picture).GetString());
+    }
+
+    [Fact]
+    public void The_discord_embed_shows_topic_priority_and_time()
+    {
+        var embed = Body("https://discord.com/api/webhooks/1/x").GetProperty("embeds")[0];
+
+        var fields = embed.GetProperty("fields").EnumerateArray()
+            .ToDictionary(f => f.GetProperty("name").GetString()!, f => f.GetProperty("value").GetString());
+        Assert.Equal("backups", fields["Topic"]);
+        Assert.Equal("High", fields["Priority"]);
+        Assert.Equal("2026-12-30T06:10:00Z", embed.GetProperty("timestamp").GetString());
+        Assert.Equal("ntfy-desktop", embed.GetProperty("footer").GetProperty("text").GetString());
+    }
+
+    [Theory]
+    [InlineData(1, "Min")]
+    [InlineData(2, "Low")]
+    [InlineData(3, "Default")]
+    [InlineData(5, "Urgent")]
+    public void Priorities_are_named(int priority, string name) => Assert.Contains(
+        Body("https://discord.com/api/webhooks/1/x", priority).GetProperty("embeds")[0].GetProperty("fields").EnumerateArray(),
+        f => f.GetProperty("value").GetString() == name);
+}

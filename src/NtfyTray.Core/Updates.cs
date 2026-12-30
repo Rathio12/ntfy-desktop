@@ -6,14 +6,12 @@ namespace NtfyTray.Core;
 
 public sealed record Release(Version Version, string Page, string ZipUrl, string Sha256);
 
-/// <summary>Finds and fetches newer releases of this app on GitHub.</summary>
 public sealed class Updates(HttpClient http, Version current)
 {
     const string Repository = "Rathio12/ntfy-desktop";
     const string Zip = "ntfy-desktop-windows-x64.zip";
     const string Program = "ntfy-desktop.exe";
 
-    /// <summary>The latest release if it is newer than this one, otherwise null.</summary>
     public async Task<Release?> Check()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
@@ -41,7 +39,21 @@ public sealed class Updates(HttpClient http, Version current)
         return new Release(version, root.GetProperty("html_url").GetString()!, url, digest["sha256:".Length..]);
     }
 
-    /// <summary>Downloads the release, checks its checksum and unpacks the program into the folder.</summary>
+    public static NtfyMessage Notice(Release release, Action? install, bool automatic)
+    {
+        var notice = AlertRouter.Notice($"Version {release.Version} is available",
+            install is null ? "Download it to update."
+            : automatic ? "It installs itself once you close this, or update now."
+            : "Update when it suits you.", 3);
+        notice.Own =
+        [
+            install is null
+                ? new MessageButton("Download", release.Page)
+                : new MessageButton("Update now", release.Page) { Own = install },
+        ];
+        return notice;
+    }
+
     public async Task<string> Download(Release release, string folder)
     {
         var bytes = await http.GetByteArrayAsync(release.ZipUrl);

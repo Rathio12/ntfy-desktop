@@ -5,10 +5,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>
-/// Cards stack in the top-right corner of the chosen screen, where macOS puts notifications.
-/// Priority 5 opens a large window in the middle of it instead, one at a time.
-/// </summary>
 sealed class Popups(Settings settings, Screens screens, Func<NtfyMessage, Task<byte[]?>> picture, Action<MessageButton> run)
 {
     readonly PopupStack<NtfyMessage> stack = new() { Rank = m => Math.Max(0, m.Priority - 3) };

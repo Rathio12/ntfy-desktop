@@ -1,13 +1,11 @@
 namespace NtfyTray.Core;
 
-/// <summary>Which popups are on screen, and which are waiting for room.</summary>
 public sealed class PopupStack<T>
 {
     readonly List<T> visible = [];
     readonly List<T> waiting = [];
     int capacity = 1;
 
-    /// <summary>Higher ranks get on screen first and can displace lower ones.</summary>
     public Func<T, int> Rank { get; init; } = _ => 0;
 
     public int Capacity
@@ -27,7 +25,6 @@ public sealed class PopupStack<T>
 
     public IReadOnlyList<T> Visible => visible;
     public int Waiting => waiting.Count;
-    /// <summary>Shown and waiting popups.</summary>
     public IEnumerable<T> All => visible.Concat(waiting);
 
     public void Push(T item)
@@ -52,7 +49,6 @@ public sealed class PopupStack<T>
         waiting.Clear();
     }
 
-    /// <summary>Moves a visible popup back to the front of the queue.</summary>
     void Displace(int index)
     {
         waiting.Insert(0, visible[index]);

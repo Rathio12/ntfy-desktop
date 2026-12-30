@@ -2,21 +2,17 @@ using System.Text.RegularExpressions;
 
 namespace NtfyTray.Core;
 
-/// <summary>Received messages plus the point to resume from after being offline.</summary>
 public sealed partial class Feed
 {
     public const int Limit = 500;
 
-    /// <summary>Newest first.</summary>
     public List<NtfyMessage> Messages { get; set; } = [];
 
-    /// <summary>Server time (Unix seconds) of the newest message from any server.</summary>
     public long Since { get; set; }
 
     /// <summary>Server time to replay from, for each server, as their clocks may differ.</summary>
     public Dictionary<string, long> Cursors { get; set; } = [];
 
-    /// <summary>Ids already received. Kept when the history is cleared.</summary>
     public List<string> Seen { get; set; } = [];
 
     public bool Add(NtfyMessage m, string? server = null)
@@ -41,7 +37,6 @@ public sealed partial class Feed
         Messages.Clear();
     }
 
-    /// <summary>History from before there were several servers belongs to the default one.</summary>
     public void Adopt(string server)
     {
         if (Cursors.Count > 0 || Since == 0) return;

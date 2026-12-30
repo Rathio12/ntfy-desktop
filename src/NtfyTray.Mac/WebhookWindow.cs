@@ -4,7 +4,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Add and remove webhooks, and check that they receive.</summary>
 sealed class WebhookWindow : Window
 {
     static readonly (string Label, int Priority)[] Levels =

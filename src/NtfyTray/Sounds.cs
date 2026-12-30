@@ -3,7 +3,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Louder sounds for higher priority, as on the phone. Priority 1 and 2 are silent.</summary>
 static class Sounds
 {
     static readonly SoundPlayer Alarm = new(new MemoryStream(Siren.Wav()));
@@ -33,7 +32,6 @@ static class Sounds
         else SystemSounds.Exclamation.Play();
     }
 
-    /// <summary>Cuts the alarm short when its popup is dismissed.</summary>
     public static void StopAlarm()
     {
         if (!AlarmRinging) return;

@@ -4,12 +4,10 @@ using System.Text;
 
 namespace NtfyTray.Core;
 
-/// <summary>ntfy servers: ntfy.sh or your own, each with an optional login.</summary>
 public static class Servers
 {
     public const string Default = "https://ntfy.sh";
 
-    /// <summary>The address in one consistent form, or null if it is not a usable one.</summary>
     public static string? Normalize(string? typed)
     {
         var text = typed?.Trim() ?? "";
@@ -31,7 +29,6 @@ public static class Servers
     public static string Saved(string? address) =>
         Normalize(address) ?? (string.IsNullOrWhiteSpace(address) ? Default : address.Trim());
 
-    /// <summary>A username and password, or without a username an access token.</summary>
     public static AuthenticationHeaderValue? Login(string? user, string? secret)
     {
         if (string.IsNullOrEmpty(secret)) return null;
@@ -40,7 +37,6 @@ public static class Servers
             : new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{secret}")));
     }
 
-    /// <summary>Null if the server accepts the login, otherwise what is wrong.</summary>
     public static async Task<string?> Check(HttpClient http, string server, AuthenticationHeaderValue? login)
     {
         try

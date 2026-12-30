@@ -10,7 +10,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Menu bar app: the same listener and alert rules as the Windows app.</summary>
 sealed class App : Application
 {
     public override void Initialize()

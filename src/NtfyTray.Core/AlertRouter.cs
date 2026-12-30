@@ -1,6 +1,5 @@
 namespace NtfyTray.Core;
 
-/// <summary>Decides what a received message does on screen.</summary>
 public sealed class AlertRouter
 {
     readonly CatchUp catchUp = new();
@@ -16,7 +15,6 @@ public sealed class AlertRouter
     public static NtfyMessage Summary() => Notice("More messages arrived while you were away",
         "Open the app to see them all.", 3);
 
-    /// <summary>A card from the app itself rather than from a topic.</summary>
     public static NtfyMessage Notice(string title, string text, int priority) => new()
     {
         Id = Guid.NewGuid().ToString("N"),

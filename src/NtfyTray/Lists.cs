@@ -2,7 +2,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Base for the two owner-drawn lists.</summary>
 abstract class DarkList : ListBox
 {
     protected DarkList()
@@ -75,7 +74,6 @@ sealed class MessageList : DarkList
     }
 }
 
-/// <summary>Topics, each with a switch for its popups.</summary>
 sealed class TopicList : DarkList
 {
     public event Action<Topic>? MuteToggled;

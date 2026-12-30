@@ -6,7 +6,6 @@ using Windows.UI.Notifications;
 
 namespace NtfyTray;
 
-/// <summary>Native Windows notifications for an app that has no installer package.</summary>
 sealed class Notifier
 {
     const string AppId = "ntfy-desktop";
@@ -62,7 +61,6 @@ sealed class Notifier
         }
     }
 
-    /// <summary>ntfy's logo at the given size, with a red dot when something is unread.</summary>
     public static Bitmap Draw(int size, bool unread)
     {
         using var stream = typeof(Notifier).Assembly.GetManifestResourceStream("logo.png")!;

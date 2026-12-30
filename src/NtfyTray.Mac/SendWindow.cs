@@ -4,7 +4,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Write a message and publish it to one of your topics.</summary>
 sealed class SendWindow : Window
 {
     public SendWindow(Settings settings, HttpClient http)

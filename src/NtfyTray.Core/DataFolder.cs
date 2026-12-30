@@ -2,7 +2,6 @@ namespace NtfyTray.Core;
 
 public static class DataFolder
 {
-    /// <summary>Brings settings and history over from the folder an earlier version used.</summary>
     public static void MoveFrom(string old, string folder)
     {
         // A settings file in the new folder means the move already happened.

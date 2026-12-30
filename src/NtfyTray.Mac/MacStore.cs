@@ -7,11 +7,9 @@ namespace NtfyDesktop.Mac;
 
 sealed class Settings
 {
-    /// <summary>The server new topics are added to.</summary>
     public string Server { get; set; } = Servers.Default;
     public List<ServerLogin> Logins { get; set; } = [];
     public List<Topic> Topics { get; set; } = [];
-    /// <summary>The single access token of earlier versions; moved into Logins on start.</summary>
     public string? Token { get; set; }
     public string? PopupScreen { get; set; }
     public List<WebhookSetting> Webhooks { get; set; } = [];
@@ -28,7 +26,6 @@ sealed class Settings
         .Concat(Topics.Select(t => t.Server ?? Server))
         .Distinct().ToArray();
 
-    /// <summary>Brings settings saved by an earlier version up to date.</summary>
     public bool Upgrade()
     {
         var server = Servers.Saved(Server);
@@ -45,9 +42,7 @@ sealed class Settings
 sealed class ServerLogin
 {
     public string Server { get; set; } = "";
-    /// <summary>Empty when the secret is an access token.</summary>
     public string? User { get; set; }
-    /// <summary>Password or token, in settings.json which only the current user can read.</summary>
     public string? Secret { get; set; }
 
     public AuthenticationHeaderValue? Header() => Servers.Login(User, Secret);
@@ -63,7 +58,6 @@ static class MacStore
 {
     public static readonly string? Override = Environment.GetEnvironmentVariable("NTFYTRAY_DATA");
 
-    /// <summary>~/Library/Application Support/ntfy-desktop on macOS.</summary>
     public static readonly string Folder = Override ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ntfy-desktop");
 
@@ -125,7 +119,6 @@ static class MacStore
     }
 }
 
-/// <summary>Plays through macOS's own afplay.</summary>
 static class Sounds
 {
     const string Player = "/usr/bin/afplay";

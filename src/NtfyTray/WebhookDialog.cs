@@ -2,7 +2,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Add and remove webhooks, and check that they receive.</summary>
 sealed class WebhookDialog : Form
 {
     static readonly (string Label, int Priority)[] Levels =

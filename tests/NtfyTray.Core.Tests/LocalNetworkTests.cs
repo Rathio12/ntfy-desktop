@@ -6,7 +6,6 @@ namespace NtfyTray.Core.Tests;
 
 public class LocalNetworkTests
 {
-    /// <summary>Answers one request on this computer.</summary>
     static (string Url, TcpListener Server) Local()
     {
         var server = new TcpListener(IPAddress.Loopback, 0);

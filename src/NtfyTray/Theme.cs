@@ -4,10 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace NtfyTray;
 
-/// <summary>Colours, fonts and the few custom controls of the dark design.</summary>
 static class Theme
 {
-    /// <summary>A server address without its https://, for showing.</summary>
     public static string Host(string server) => server.StartsWith("https://") ? server[8..] : server;
 
     public static readonly Color Ground = Color.FromArgb(22, 28, 30);
@@ -52,7 +50,6 @@ static class Theme
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
-    /// <summary>Windows 11 rounded corners and a matching frame; ignored by older Windows.</summary>
     public static void Frame(Form form, Color border)
     {
         const int DarkTitle = 20, Corners = 33, BorderColor = 34, CaptionColor = 35;
@@ -65,7 +62,6 @@ static class Theme
     }
 }
 
-/// <summary>A flat rounded button: filled for the main action, quiet otherwise.</summary>
 sealed class FlatButton : Button
 {
     bool hover;
@@ -101,7 +97,6 @@ sealed class FlatButton : Button
     }
 }
 
-/// <summary>An on/off switch with its label.</summary>
 sealed class Toggle : CheckBox
 {
     public Toggle()
@@ -134,7 +129,6 @@ sealed class Toggle : CheckBox
     }
 }
 
-/// <summary>A text box inside a rounded field.</summary>
 sealed class Field : Panel
 {
     public TextBox Box { get; } = new() { BorderStyle = BorderStyle.None, BackColor = Theme.Raised, ForeColor = Theme.Text, Font = Theme.Body };

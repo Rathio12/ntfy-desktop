@@ -53,7 +53,8 @@ Then type your topic name and press Add. Closing the window keeps the app runnin
 
 ## Updates
 
-On Windows the installed app looks for a new release when it starts and once a day. It checks the
+On Windows the app looks for a new release when it starts and every few hours, and shows a card with
+an **Update now** button when there is one. The installed app checks the
 download against the SHA-256 GitHub publishes for it, waits until no alert is showing and the window is closed,
 then restarts into the new version. Turn this off with **Update automatically**. The Mac app only
 tells you that a new version is out.
@@ -74,6 +75,7 @@ Right-click a popup to dismiss all. A switched-off topic is silent.
 
 Press **Webhooks…**, paste an address and choose the lowest priority to forward. A test alert is
 sent at once and you are told whether it arrived. Discord, Slack and Teams get their own format;
+Discord and Slack posts appear as **NTFY** with its logo;
 other addresses get JSON with `title`, `message`, `topic`, `priority`, `tags`, `click` and `text`.
 
 Alerts are forwarded only while this computer is awake, and two computers with the same webhook

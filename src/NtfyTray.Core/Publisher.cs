@@ -4,12 +4,10 @@ using System.Net.Http.Json;
 
 namespace NtfyTray.Core;
 
-/// <summary>A message written in the app.</summary>
 public sealed record Draft(string Topic, string Message, string? Title = null, int Priority = 3, string? Tags = null, string? Click = null);
 
 public static class Publisher
 {
-    /// <summary>Null when the server took the message, otherwise what went wrong.</summary>
     public static async Task<string?> Send(HttpClient http, string server, AuthenticationHeaderValue? login, Draft draft)
     {
         try

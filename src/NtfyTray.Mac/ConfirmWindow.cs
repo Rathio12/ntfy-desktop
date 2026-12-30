@@ -3,7 +3,6 @@ using Avalonia.Controls;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>A yes or no question; closing it means no.</summary>
 static class ConfirmWindow
 {
     public static Task<bool> Ask(string question)

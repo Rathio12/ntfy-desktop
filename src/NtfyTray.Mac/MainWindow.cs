@@ -9,7 +9,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Topics and settings on the left, message history on the right.</summary>
 sealed class MainWindow : Window
 {
     readonly Settings settings;

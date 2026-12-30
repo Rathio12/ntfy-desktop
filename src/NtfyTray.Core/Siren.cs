@@ -2,7 +2,6 @@ using System.Text;
 
 namespace NtfyTray.Core;
 
-/// <summary>The priority 5 alarm: two seconds of rapid, harsh, high beeps.</summary>
 public static class Siren
 {
     public const int SampleRate = 44100;

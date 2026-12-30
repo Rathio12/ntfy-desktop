@@ -3,7 +3,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Topics and settings on the left, message history on the right.</summary>
 sealed class MainForm : Form
 {
     readonly Settings settings;
@@ -206,7 +205,6 @@ sealed class MainForm : Form
         return content;
     }
 
-    /// <summary>Lists the monitors that are plugged in now.</summary>
     public void RefreshScreens()
     {
         fillingScreens = true;

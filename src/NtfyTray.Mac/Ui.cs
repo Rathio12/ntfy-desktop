@@ -5,7 +5,6 @@ using Avalonia.Media;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Colours and small builders shared by the windows; same palette as on Windows.</summary>
 static class Ui
 {
     public static readonly IBrush Ground = Brush.Parse("#161C1E");
@@ -37,7 +36,6 @@ static class Ui
         return button;
     }
 
-    /// <summary>A card with the priority colour down its left edge.</summary>
     public static Border Card(int priority, Control content) => new()
     {
         Background = Panel,

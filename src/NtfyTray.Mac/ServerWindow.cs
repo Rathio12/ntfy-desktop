@@ -4,7 +4,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Your own ntfy servers and the logins for them, one per server.</summary>
 sealed class ServerWindow : Window
 {
     readonly Settings settings;
@@ -15,7 +14,6 @@ sealed class ServerWindow : Window
     readonly TextBlock result = Ui.Label("", 13, Ui.Muted);
     string[] servers = [];
 
-    /// <summary>True if anything was saved, so the connections need remaking.</summary>
     public bool Changed { get; private set; }
 
     public ServerWindow(Settings settings)

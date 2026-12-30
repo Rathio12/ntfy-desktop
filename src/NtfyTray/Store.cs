@@ -9,16 +9,12 @@ namespace NtfyTray;
 
 sealed class Settings
 {
-    /// <summary>The server new topics are added to.</summary>
     public string Server { get; set; } = Servers.Default;
     public List<ServerLogin> Logins { get; set; } = [];
     public List<Topic> Topics { get; set; } = [];
-    /// <summary>Own popups that stay until clicked, instead of Windows notifications.</summary>
     public bool StickyPopups { get; set; } = true;
-    /// <summary>Device name of the screen for those popups; null means the main screen.</summary>
     public string? PopupScreen { get; set; }
     public bool AutoUpdate { get; set; } = true;
-    /// <summary>The single access token of earlier versions; moved into Logins on start.</summary>
     public string? ProtectedToken { get; set; }
 
     public List<WebhookSetting> Webhooks { get; set; } = [];
@@ -35,7 +31,6 @@ sealed class Settings
         .Concat(Topics.Select(t => t.Server ?? Server))
         .Distinct().ToArray();
 
-    /// <summary>Brings settings saved by an earlier version up to date.</summary>
     public bool Upgrade()
     {
         var server = Servers.Saved(Server);
@@ -52,9 +47,7 @@ sealed class Settings
 sealed class ServerLogin
 {
     public string Server { get; set; } = "";
-    /// <summary>Empty when the secret is an access token.</summary>
     public string? User { get; set; }
-    /// <summary>Password or token, encrypted for the current Windows user.</summary>
     public string? ProtectedSecret { get; set; }
 
     public AuthenticationHeaderValue? Header() => Servers.Login(User, Secret.Read(ProtectedSecret));
@@ -62,7 +55,6 @@ sealed class ServerLogin
 
 sealed class WebhookSetting
 {
-    /// <summary>A webhook address is a password in itself, so it is stored encrypted.</summary>
     public string? ProtectedUrl { get; set; }
     public int MinPriority { get; set; } = 1;
 
@@ -70,7 +62,6 @@ sealed class WebhookSetting
     public void SetUrl(string url) => ProtectedUrl = Secret.Protect(url);
 }
 
-/// <summary>Encryption only the current Windows user can undo.</summary>
 static class Secret
 {
     public static string? Read(string? stored)
@@ -89,7 +80,6 @@ static class Secret
             Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
 }
 
-/// <summary>Settings and history on disk, and the start-at-login registry entry.</summary>
 static class Store
 {
     /// <summary>Set NTFYTRAY_DATA to run a separate copy that leaves your real one alone.</summary>
@@ -99,7 +89,6 @@ static class Store
 
     public static readonly string Folder = Override ?? Path.Combine(AppData, "ntfy");
 
-    /// <summary>Versions up to 1.0.0 kept their data in %APPDATA%\ntfy-desktop.</summary>
     public static void MoveOldData()
     {
         if (Override is not null) return;

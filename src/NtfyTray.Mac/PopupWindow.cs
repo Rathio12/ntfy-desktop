@@ -7,7 +7,6 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>One alert card. It stays until clicked and does not take focus.</summary>
 sealed class PopupWindow : Window
 {
     public const int CardWidth = 380;
@@ -18,7 +17,6 @@ sealed class PopupWindow : Window
 
     public const int ButtonRow = 44, PictureRow = 160;
 
-    /// <summary>Room for a picture and buttons is set aside before the picture has arrived.</summary>
     public static int HeightFor(NtfyMessage m) => (m.Priority >= 5 ? UrgentHeight : CardHeight) +
         (Pictures.CanPreview(m) ? PictureRow : 0) + (Buttons.For(m).Count > 0 ? ButtonRow : 0);
 

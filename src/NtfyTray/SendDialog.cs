@@ -2,7 +2,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Write a message and publish it to one of your topics.</summary>
 sealed class SendDialog : Form
 {
     static readonly string[] Priorities = ["1 min", "2 low", "3 default", "4 high", "5 urgent"];

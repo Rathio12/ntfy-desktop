@@ -4,9 +4,10 @@ using System.Net.Sockets;
 
 namespace NtfyTray.Core;
 
-/// <summary>A button under a message: opens a page, or with a request set, calls a web address.</summary>
 public sealed record MessageButton(string Label, string Url, NtfyAction? Request = null, bool Clear = true)
 {
+    public Action? Own { get; init; }
+
     public bool IsRequest => Request is not null;
 }
 
@@ -18,6 +19,7 @@ public static class Buttons
 {
     public static List<MessageButton> For(NtfyMessage m)
     {
+        if (m.Own is not null) return m.Own;
         var buttons = new List<MessageButton>();
         foreach (var action in m.Actions ?? [])
         {
@@ -66,7 +68,6 @@ public static class Buttons
             (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127) || b[0] >= 224;
     }
 
-    /// <summary>This computer's own addresses and their subnets, which may well be public ones.</summary>
     static bool OnOwnNetwork(IPAddress address)
     {
         var target = address.GetAddressBytes();
@@ -121,7 +122,6 @@ public static class Buttons
         return http;
     }
 
-    /// <summary>Makes an http action's request. Null when it was accepted.</summary>
     public static async Task<string?> Send(HttpClient http, MessageButton button)
     {
         var action = button.Request!;

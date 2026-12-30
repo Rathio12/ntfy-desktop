@@ -5,10 +5,12 @@ using System.Text.RegularExpressions;
 
 namespace NtfyTray.Core;
 
-/// <summary>Forwarding alerts to other services.</summary>
 public static class Webhook
 {
-    /// <summary>Muted topics and a new topic's old backlog are never forwarded.</summary>
+    // How posts appear in chat: ntfy's name and logo, the logo served by this project's site.
+    const string Name = "NTFY";
+    const string Logo = "https://rathio12.github.io/ntfy-desktop/ntfy-512.png";
+
     public static bool Wants(int minPriority, NtfyMessage m, Topic? topic) =>
         topic is not { Muted: true } && m.Time >= (topic?.AddedAt ?? 0) && m.Priority >= minPriority;
 
@@ -17,7 +19,6 @@ public static class Webhook
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
 
-    /// <summary>The request body, in the format the address expects.</summary>
     public static string Payload(string url, NtfyMessage m)
     {
         var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : "";
@@ -32,6 +33,8 @@ public static class Webhook
         {
             payload = new
             {
+                username = Name,
+                avatar_url = Logo,
                 // Anyone who knows a topic name can publish, so a message must not be able to ping.
                 allowed_mentions = new { parse = Array.Empty<string>() },
                 embeds = new[]
@@ -42,14 +45,25 @@ public static class Webhook
                         description = Cut(Plain(body), 4096),
                         url = link,
                         color = m.Priority >= 4 ? 0xF47663 : m.Priority <= 2 ? 0x354246 : 0x4EBEA6,
-                        footer = new { text = footer },
+                        fields = new[]
+                        {
+                            new { name = "Topic", value = Cut(Plain(m.Topic), 1024), inline = true },
+                            new { name = "Priority", value = Level(m.Priority), inline = true },
+                        },
+                        footer = new { text = "ntfy-desktop", icon_url = Logo },
+                        timestamp = DateTimeOffset.FromUnixTimeSeconds(m.Time).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
                     },
                 },
             };
         }
         else if (Is(host, "hooks.slack.com"))
         {
-            payload = new { text = text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;") };
+            payload = new
+            {
+                username = Name,
+                icon_url = Logo,
+                text = text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;"),
+            };
         }
         else if (Is(host, "webhook.office.com") || Is(host, "logic.azure.com") || Is(host, "powerplatform.com"))
         {
@@ -75,12 +89,18 @@ public static class Webhook
         {
             payload = new
             {
+                username = Name, avatar_url = Logo,
                 topic = m.Topic, title, message = body, priority = m.Priority, tags = m.Tags ?? [],
                 click = link, time = m.Time, text, content = text,
             };
         }
         return JsonSerializer.Serialize(payload);
     }
+
+    static string Level(int priority) => priority switch
+    {
+        <= 1 => "Min", 2 => "Low", 3 => "Default", 4 => "High", _ => "Urgent",
+    };
 
     static bool Is(string host, string domain) =>
         host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
@@ -94,7 +114,6 @@ public static class Webhook
     static string Cut(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";
 }
 
-/// <summary>Posts to webhooks one at a time, waiting out rate limits.</summary>
 public sealed class WebhookSender(HttpClient http)
 {
     const int Attempts = 4;
@@ -104,7 +123,6 @@ public sealed class WebhookSender(HttpClient http)
 
     public Func<TimeSpan, Task> Delay { get; init; } = Task.Delay;
 
-    /// <summary>Null when delivered, otherwise why not. The address is a secret, so it is never part of that.</summary>
     public async Task<string?> Send(string url, NtfyMessage message)
     {
         if (!Webhook.IsAllowed(url)) return "Not an https address";
@@ -138,7 +156,6 @@ public sealed class WebhookSender(HttpClient http)
     }
 }
 
-/// <summary>One sender per address, so a dead webhook does not hold up the others.</summary>
 public sealed class Forwarder(HttpClient http)
 {
     readonly Dictionary<string, WebhookSender> senders = [];
@@ -152,7 +169,6 @@ public sealed class Forwarder(HttpClient http)
     public static NtfyMessage TestAlert(int priority) => AlertRouter.Notice(
         priority >= 5 ? "Test alarm" : "Test alert", "If you can read this, alerts from ntfy-desktop arrive here.", priority);
 
-    /// <summary>A label that identifies a webhook without showing its secret part.</summary>
     public static string Describe(string url, int minPriority)
     {
         var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : "unreadable address";

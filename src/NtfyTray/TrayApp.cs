@@ -5,7 +5,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Lives in the notification area and connects the listener to popups and the window.</summary>
 sealed class TrayApp : ApplicationContext
 {
     readonly Settings settings = Store.Load<Settings>("settings.json");
@@ -57,6 +56,11 @@ sealed class TrayApp : ApplicationContext
         {
             try
             {
+                if (button.Own is { } own)
+                {
+                    own();
+                    return;
+                }
                 if (!button.IsRequest)
                 {
                     Process.Start(new ProcessStartInfo(button.Url) { UseShellExecute = true });
@@ -168,6 +172,11 @@ sealed class TrayApp : ApplicationContext
 
         // Restarting is held back while an alert is showing or the window is in use.
         selfUpdate = new SelfUpdate(() => settings.AutoUpdate, () => popups.IsEmpty && !window.Visible, Exit);
+        // A card with a button, so it is shown by the app even when Windows notifications are chosen.
+        selfUpdate.Found += release => popups.Show(Updates.Notice(release,
+            SelfUpdate.Installed ? selfUpdate.InstallNow : null, settings.AutoUpdate));
+        selfUpdate.Failed += () => popups.Show(AlertRouter.Notice("The update did not install",
+            "It is tried again later. You can also download it from GitHub.", 3));
 
         subscriptions.Restart(); // Connects.
         if (showWindow || firstRun) ShowWindow();
@@ -182,7 +191,6 @@ sealed class TrayApp : ApplicationContext
         if (changed) Store.Save("settings.json", settings);
     }
 
-    /// <summary>A locked or full disk must not cost an alert.</summary>
     void SaveHistory()
     {
         try { Store.Save("history.json", feed); }

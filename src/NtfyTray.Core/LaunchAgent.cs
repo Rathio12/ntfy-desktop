@@ -2,7 +2,6 @@ using System.Xml.Linq;
 
 namespace NtfyTray.Core;
 
-/// <summary>The file in ~/Library/LaunchAgents that starts the app at login on macOS.</summary>
 public static class LaunchAgent
 {
     public const string Label = "io.github.ntfy-desktop";

@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 
 namespace NtfyTray.Core;
 
-/// <summary>Image attachments shown on the card.</summary>
 public static class Pictures
 {
     public const int Limit = 5 * 1024 * 1024;
@@ -31,7 +30,6 @@ public static class Pictures
 
     const long PixelLimit = 20_000_000;
 
-    /// <summary>For pictures: no redirects and no cookies.</summary>
     public static HttpClient Client()
     {
         var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -76,7 +74,6 @@ public static class Pictures
         return default;
     }
 
-    /// <summary>The screen size, only if there is a frame and every frame lies inside it.</summary>
     static (int Width, int Height) Gif(ReadOnlySpan<byte> b)
     {
         static int Word(ReadOnlySpan<byte> at) => BinaryPrimitives.ReadUInt16LittleEndian(at);

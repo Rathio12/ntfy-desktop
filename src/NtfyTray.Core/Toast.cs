@@ -4,7 +4,6 @@ using System.Xml.Linq;
 
 namespace NtfyTray.Core;
 
-/// <summary>Builds the XML for a Windows notification.</summary>
 public static class Toast
 {
     public static string Build(NtfyMessage m)

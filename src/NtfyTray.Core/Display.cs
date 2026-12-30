@@ -2,7 +2,6 @@ using System.Text.Json;
 
 namespace NtfyTray.Core;
 
-/// <summary>Text shown to the user, following the mobile apps: emoji tags go before the title.</summary>
 public static class Display
 {
     static readonly Dictionary<string, string> Emojis = Load();
@@ -20,7 +19,6 @@ public static class Display
         return emojis.Length == 0 ? title : $"{emojis} {title}";
     }
 
-    /// <summary>The topic, and its server when that is not ntfy.sh.</summary>
     public static string Source(NtfyMessage m) => m.Server is null or Servers.Default
         ? m.Topic
         : $"{m.Topic} on {m.Server[(m.Server.IndexOf("//", StringComparison.Ordinal) + 2)..]}";

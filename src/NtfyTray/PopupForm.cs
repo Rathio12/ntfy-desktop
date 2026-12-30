@@ -2,7 +2,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>One notification card. It stays until clicked and never takes keyboard focus.</summary>
 sealed class PopupForm : Form
 {
     public const int LogicalWidth = 380;
@@ -123,7 +122,6 @@ sealed class PopupForm : Form
         CloseOnClick(this, stripe, title, body, topic, time, more);
     }
 
-    /// <summary>A click anywhere else dismisses the card; a right click dismisses every card.</summary>
     void CloseOnClick(params Control[] controls)
     {
         foreach (var control in controls)

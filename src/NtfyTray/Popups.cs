@@ -2,17 +2,12 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>
-/// Cards stack in the bottom-right corner of the chosen screen. Priority 5 opens a large window in
-/// the middle of it instead, one at a time.
-/// </summary>
 sealed class Popups(Settings settings, Func<NtfyMessage, Task<byte[]?>> picture, Action<MessageButton> run)
 {
     readonly PopupStack<NtfyMessage> stack = new() { Rank = m => Math.Max(0, m.Priority - 3) };
     readonly PopupStack<NtfyMessage> urgent = new() { Capacity = 1 };
     readonly Dictionary<NtfyMessage, PopupForm> forms = [];
 
-    /// <summary>The chosen screen, or the main one if it is not plugged in.</summary>
     Screen Target => Screen.AllScreens.FirstOrDefault(s => s.DeviceName == settings.PopupScreen)
         ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
 
@@ -34,7 +29,6 @@ sealed class Popups(Settings settings, Func<NtfyMessage, Task<byte[]?>> picture,
         Arrange();
     }
 
-    /// <summary>Recreates the cards, for when the chosen screen or the monitor layout changes.</summary>
     public void Move()
     {
         foreach (var form in forms.Values) form.Dispose();

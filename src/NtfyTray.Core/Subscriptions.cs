@@ -2,7 +2,6 @@ using System.Net.Http.Headers;
 
 namespace NtfyTray.Core;
 
-/// <summary>The topics wanted from one server.</summary>
 public sealed record Subscription(string Server, string[] Topics, AuthenticationHeaderValue? Login);
 
 /// <summary>
@@ -22,13 +21,11 @@ public sealed class Subscriptions(HttpClient http, Feed feed, Func<IReadOnlyList
 
     public event Action<NtfyMessage, bool>? Received;
     public event Action<string>? StatusChanged;
-    /// <summary>Some server is about to be connected to.</summary>
     public event Action? Connecting;
     public event Action<string, long>? Opened;
     public event Action<string, IReadOnlyList<string>>? Refused;
     public event Action<Exception>? Failed;
 
-    /// <summary>Connects to what the settings ask for now, and drops the rest.</summary>
     public void Restart()
     {
         var wanted = config().Where(s => s.Topics.Length > 0).Select(s => s.Server).ToHashSet();
@@ -81,7 +78,6 @@ public sealed class Subscriptions(HttpClient http, Feed feed, Func<IReadOnlyList
         catch (Exception e) { Failed?.Invoke(e); }
     }
 
-    /// <summary>"Connected" only when every server is; otherwise what is wrong, and where.</summary>
     void Report()
     {
         var all = connections.ToArray();

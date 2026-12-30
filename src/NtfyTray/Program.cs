@@ -21,10 +21,11 @@ static class Program
             return;
         }
 
+        // Must come first: it throws once any window exists on this thread.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         ApplicationConfiguration.Initialize();
         Store.MoveOldData(); // Before anything reads the settings.
         Application.SetColorMode(SystemColorMode.Dark); // Scrollbars, menus and dialogs.
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
         {
             Log(e.Exception);

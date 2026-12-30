@@ -16,18 +16,14 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
     // Topics the server will not let us read, left out until the settings change.
     readonly HashSet<string> refused = [];
 
-    /// <summary>The message, and whether it was sent while we were not connected.</summary>
     public event Action<NtfyMessage, bool>? Received;
     public event Action<string>? StatusChanged;
-    /// <summary>The server's clock, each time a connection is established.</summary>
     public event Action<long>? Opened;
     public event Action<IReadOnlyList<string>>? Refused;
-    /// <summary>Something unexpected went wrong; the listener carries on.</summary>
     public event Action<Exception>? Failed;
 
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
-    /// <summary>Drops the current connection so a new one is made with the latest settings.</summary>
     public void Restart()
     {
         refused.Clear();
@@ -120,7 +116,6 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
         return request;
     }
 
-    /// <summary>One refused topic fails the whole subscription, so ask about each.</summary>
     async Task<bool> FindRefused(string server, string[] topics, AuthenticationHeaderValue? login, CancellationToken ct)
     {
         var found = new List<string>();

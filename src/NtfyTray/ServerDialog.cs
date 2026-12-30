@@ -2,7 +2,6 @@ using NtfyTray.Core;
 
 namespace NtfyTray;
 
-/// <summary>Your own ntfy servers and the logins for them, one per server.</summary>
 sealed class ServerDialog : Form
 {
     const string Kept = "Saved. Type to replace it";
@@ -15,7 +14,6 @@ sealed class ServerDialog : Form
     readonly Label result = new() { Dock = DockStyle.Fill, ForeColor = Theme.Muted, UseMnemonic = false };
     string[] servers = [];
 
-    /// <summary>True if anything was saved, so the connections need remaking.</summary>
     public bool Changed { get; private set; }
 
     public ServerDialog(Settings settings)

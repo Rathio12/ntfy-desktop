@@ -25,8 +25,16 @@ public static class Webhook
         var title = Display.Title(m);
         var body = m.Message ?? "";
         var link = Display.IsWebLink(m.Click) ? m.Click : null;
-        var footer = $"{m.Topic}, priority {m.Priority}";
+        var footer = $"{Display.Source(m)}, priority {m.Priority}";
         var text = $"{title}\n{body}\n{footer}{(link is null ? "" : "\n" + link)}";
+
+        var fields = new List<object>
+        {
+            new { name = "Topic", value = Cut($"`{m.Topic.Replace("`", "")}`", 1024), inline = true },
+            new { name = "Priority", value = Level(m.Priority), inline = true },
+        };
+        if (Uri.TryCreate(m.Server, UriKind.Absolute, out var server))
+            fields.Add(new { name = "Server", value = server.Authority, inline = true });
 
         object payload;
         if (Is(host, "discord.com") || Is(host, "discordapp.com"))
@@ -44,12 +52,8 @@ public static class Webhook
                         title = Cut(title, 256),
                         description = Cut(Plain(body), 4096),
                         url = link,
-                        color = m.Priority >= 4 ? 0xF47663 : m.Priority <= 2 ? 0x354246 : 0x4EBEA6,
-                        fields = new[]
-                        {
-                            new { name = "Topic", value = Cut(Plain(m.Topic), 1024), inline = true },
-                            new { name = "Priority", value = Level(m.Priority), inline = true },
-                        },
+                        color = Colour(m.Priority),
+                        fields,
                         footer = new { text = "ntfy-desktop", icon_url = Logo },
                         timestamp = DateTimeOffset.FromUnixTimeSeconds(m.Time).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
                     },
@@ -99,7 +103,12 @@ public static class Webhook
 
     static string Level(int priority) => priority switch
     {
-        <= 1 => "Min", 2 => "Low", 3 => "Default", 4 => "High", _ => "Urgent",
+        <= 1 => "⚪ Min", 2 => "🔵 Low", 3 => "🟢 Default", 4 => "🟠 High", _ => "🔴 Urgent",
+    };
+
+    static int Colour(int priority) => priority switch
+    {
+        <= 2 => 0x354246, 3 => 0x4EBEA6, 4 => 0xE67E22, _ => 0xE74C3C,
     };
 
     static bool Is(string host, string domain) =>

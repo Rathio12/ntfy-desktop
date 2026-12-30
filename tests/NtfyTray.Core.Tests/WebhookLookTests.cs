@@ -31,18 +31,35 @@ public class WebhookLookTests
 
         var fields = embed.GetProperty("fields").EnumerateArray()
             .ToDictionary(f => f.GetProperty("name").GetString()!, f => f.GetProperty("value").GetString());
-        Assert.Equal("backups", fields["Topic"]);
-        Assert.Equal("High", fields["Priority"]);
+        Assert.Equal("`backups`", fields["Topic"]);
+        Assert.Equal("🟠 High", fields["Priority"]);
         Assert.Equal("2026-12-30T06:10:00Z", embed.GetProperty("timestamp").GetString());
         Assert.Equal("ntfy-desktop", embed.GetProperty("footer").GetProperty("text").GetString());
     }
 
     [Theory]
-    [InlineData(1, "Min")]
-    [InlineData(2, "Low")]
-    [InlineData(3, "Default")]
-    [InlineData(5, "Urgent")]
+    [InlineData(1, "⚪ Min")]
+    [InlineData(2, "🔵 Low")]
+    [InlineData(3, "🟢 Default")]
+    [InlineData(5, "🔴 Urgent")]
     public void Priorities_are_named(int priority, string name) => Assert.Contains(
         Body("https://discord.com/api/webhooks/1/x", priority).GetProperty("embeds")[0].GetProperty("fields").EnumerateArray(),
         f => f.GetProperty("value").GetString() == name);
+
+    [Theory]
+    [InlineData("https://ntfy.sh", "ntfy.sh")]
+    [InlineData("https://alerts.example.com:8443", "alerts.example.com:8443")]
+    public void The_discord_embed_names_the_server_the_alert_came_from(string server, string shown)
+    {
+        var body = Webhook.Payload("https://discord.com/api/webhooks/1/x", new NtfyMessage { Topic = "backups", Server = server });
+
+        var fields = JsonDocument.Parse(body).RootElement.GetProperty("embeds")[0].GetProperty("fields");
+        Assert.Contains(fields.EnumerateArray(), f =>
+            f.GetProperty("name").GetString() == "Server" && f.GetProperty("value").GetString() == shown);
+    }
+
+    [Fact]
+    public void An_alert_from_no_server_has_no_server_field() => Assert.DoesNotContain(
+        Body("https://discord.com/api/webhooks/1/x").GetProperty("embeds")[0].GetProperty("fields").EnumerateArray(),
+        f => f.GetProperty("name").GetString() == "Server");
 }

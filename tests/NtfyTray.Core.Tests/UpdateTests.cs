@@ -24,25 +24,26 @@ public class UpdateTests
         return stream.ToArray();
     }
 
-    sealed class GitHub(string tag, byte[] zip, string? sums = null, string url = Base) : HttpMessageHandler
+    sealed class GitHub(string tag, byte[] zip, string? digest = null, string url = Base) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            var path = request.RequestUri!.AbsolutePath;
-            HttpContent content = path.EndsWith("/releases/latest")
+            HttpContent content = request.RequestUri!.AbsolutePath.EndsWith("/releases/latest")
                 ? new StringContent(JsonSerializer.Serialize(new
                 {
                     tag_name = tag,
                     html_url = "https://github.com/Rathio12/ntfy-desktop/releases/tag/" + tag,
                     assets = new[]
                     {
-                        new { name = Zip, browser_download_url = url + Zip },
-                        new { name = "SHA256SUMS.txt", browser_download_url = url + "SHA256SUMS.txt" },
+                        new
+                        {
+                            name = Zip,
+                            browser_download_url = url + Zip,
+                            digest = digest ?? "sha256:" + Convert.ToHexString(SHA256.HashData(zip)).ToLowerInvariant(),
+                        },
                     },
                 }))
-                : path.EndsWith("SHA256SUMS.txt")
-                    ? new StringContent(sums ?? $"{Convert.ToHexString(SHA256.HashData(zip)).ToLowerInvariant()}  {Zip}\n")
-                    : new ByteArrayContent(zip);
+                : new ByteArrayContent(zip);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         }
     }
@@ -72,7 +73,7 @@ public class UpdateTests
     [Fact]
     public async Task A_download_that_does_not_match_its_checksum_is_refused()
     {
-        var updates = With(new GitHub("v1.2.0", ZipWith("ntfy-desktop.exe", "tampered"), sums: new string('0', 64) + "  " + Zip));
+        var updates = With(new GitHub("v1.2.0", ZipWith("ntfy-desktop.exe", "tampered"), digest: "sha256:" + new string('0', 64)));
         var release = (await updates.Check())!;
         var folder = Folder();
 
@@ -83,6 +84,10 @@ public class UpdateTests
     [Fact]
     public async Task Downloads_from_anywhere_but_this_repository_are_ignored() =>
         Assert.Null(await With(new GitHub("v1.2.0", [], url: "https://evil.example/")).Check());
+
+    [Fact]
+    public async Task A_release_without_a_checksum_is_ignored() =>
+        Assert.Null(await With(new GitHub("v1.2.0", [], digest: "")).Check());
 
     [Theory]
     [InlineData("https://discord.com/api/webhooks/1/x", true)]

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace NtfyTray.Core;
 
-public sealed record Release(Version Version, string Page, string ZipUrl, string SumsUrl);
+public sealed record Release(Version Version, string Page, string ZipUrl, string Sha256);
 
 /// <summary>Finds and fetches newer releases of this app on GitHub.</summary>
 public sealed class Updates(HttpClient http, Version current)
@@ -26,26 +26,26 @@ public sealed class Updates(HttpClient http, Version current)
         if (!Version.TryParse(root.GetProperty("tag_name").GetString()?.TrimStart('v'), out var version)) return null;
         if (version <= current) return null;
 
-        var assets = root.GetProperty("assets").EnumerateArray().ToDictionary(
-            a => a.GetProperty("name").GetString()!, a => a.GetProperty("browser_download_url").GetString()!);
+        var zip = root.GetProperty("assets").EnumerateArray()
+            .FirstOrDefault(a => a.GetProperty("name").GetString() == Zip);
+        if (zip.ValueKind != JsonValueKind.Object) return null;
+        var url = zip.GetProperty("browser_download_url").GetString()!;
+        // GitHub's own checksum of the uploaded file, as "sha256:<hex>".
+        var digest = zip.TryGetProperty("digest", out var d) ? d.GetString() : null;
         // Only ever download from this repository's own releases.
-        var ours = $"https://github.com/{Repository}/releases/download/";
-        if (!assets.TryGetValue(Zip, out var zip) || !assets.TryGetValue("SHA256SUMS.txt", out var sums) ||
-            !zip.StartsWith(ours, StringComparison.Ordinal) || !sums.StartsWith(ours, StringComparison.Ordinal))
+        if (digest?.StartsWith("sha256:", StringComparison.Ordinal) != true ||
+            !url.StartsWith($"https://github.com/{Repository}/releases/download/", StringComparison.Ordinal))
         {
             return null;
         }
-        return new Release(version, root.GetProperty("html_url").GetString()!, zip, sums);
+        return new Release(version, root.GetProperty("html_url").GetString()!, url, digest["sha256:".Length..]);
     }
 
     /// <summary>Downloads the release, checks its checksum and unpacks the program into the folder.</summary>
     public async Task<string> Download(Release release, string folder)
     {
-        var sums = await http.GetStringAsync(release.SumsUrl);
-        var expected = sums.Split('\n').Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .FirstOrDefault(p => p.Length == 2 && p[1].Trim() == Zip)?[0];
         var bytes = await http.GetByteArrayAsync(release.ZipUrl);
-        if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+        if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException("The download does not match the release's checksum.");
         }

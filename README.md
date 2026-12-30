@@ -48,7 +48,7 @@ Then type your topic name and press Add. Closing the window keeps the app runnin
 ## Updates
 
 On Windows the installed app looks for a new release when it starts and once a day. It checks the
-download against the release's checksum, waits until no alert is showing and the window is closed,
+download against the SHA-256 GitHub publishes for it, waits until no alert is showing and the window is closed,
 then restarts into the new version. Turn this off with **Update automatically**. The Mac app only
 tells you that a new version is out.
 

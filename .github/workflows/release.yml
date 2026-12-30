@@ -34,6 +34,8 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: ntfy-desktop-*.zip
-      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-*.zip --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file CHANGELOG.md --verify-tag
+      # The release notes are the newest entry of the changelog.
+      - run: awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-*.zip --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

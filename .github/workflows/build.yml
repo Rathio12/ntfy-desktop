@@ -13,7 +13,7 @@ permissions:
 
 env:
   # A release is built with the version of its tag. Not named VERSION: MSBuild would read that itself.
-  APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+  APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }}
 
 jobs:
   windows:

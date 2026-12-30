@@ -1,3 +1,14 @@
+## 1.1.0
+
+- Windows updates are now verified with the SHA-256 GitHub publishes for each download, so
+  releases no longer include `SHA256SUMS.txt`
+- **If you installed 1.0.0, install 1.1.0 by hand once.** 1.0.0 cannot update itself to it.
+
+**Windows:** unzip and run `Install.cmd`. The app is not code-signed, so Windows may warn you.
+
+**macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**. Unzip,
+move the app to Applications, and on first launch allow it under System Settings, Privacy & Security.
+
 ## 1.0.0
 
 First release of ntfy-desktop, an unofficial desktop client for

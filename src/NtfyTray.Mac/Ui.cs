@@ -16,6 +16,8 @@ static class Ui
     public static readonly IBrush Urgent = Brush.Parse("#F47663");
     public static readonly IBrush Low = Brush.Parse("#354246");
 
+    public static string Host(string server) => server.StartsWith("https://") ? server[8..] : server;
+
     public static IBrush Priority(int priority) => priority >= 4 ? Urgent : priority <= 2 ? Low : Accent;
 
     public static TextBlock Label(string text, double size = 13, IBrush? color = null, bool bold = false) => new()

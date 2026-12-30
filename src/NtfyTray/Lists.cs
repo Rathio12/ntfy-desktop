@@ -80,7 +80,7 @@ sealed class TopicList : DarkList
 {
     public event Action<Topic>? MuteToggled;
 
-    protected override int LogicalRowHeight => 36;
+    protected override int LogicalRowHeight => 42;
 
     Rectangle Switch(Rectangle row) => new(
         row.Right - LogicalToDeviceUnits(42), row.Y + (row.Height - LogicalToDeviceUnits(18)) / 2,
@@ -91,7 +91,14 @@ sealed class TopicList : DarkList
         var topic = (Topic)item;
         if (selected) Theme.Fill(g, Theme.Raised, Rectangle.Inflate(bounds, 0, -LogicalToDeviceUnits(2)), LogicalToDeviceUnits(6));
         var name = new Rectangle(bounds.X + LogicalToDeviceUnits(8), bounds.Y, bounds.Width - LogicalToDeviceUnits(58), bounds.Height);
-        DrawText(g, topic.Name, Theme.Body, name, topic.Muted ? Theme.Muted : Theme.Text);
+        var color = topic.Muted ? Theme.Muted : Theme.Text;
+        if (topic.Server is null or Servers.Default) DrawText(g, topic.Name, Theme.Body, name, color);
+        else
+        {
+            var half = name.Height / 2;
+            DrawText(g, topic.Name, Theme.Body, new Rectangle(name.X, name.Y + LogicalToDeviceUnits(2), name.Width, half), color);
+            DrawText(g, Theme.Host(topic.Server), Theme.Small, new Rectangle(name.X, name.Y + half, name.Width, half - LogicalToDeviceUnits(2)), Theme.Muted);
+        }
         Toggle.DrawSwitch(g, Switch(bounds), !topic.Muted);
     }
 

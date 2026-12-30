@@ -7,3 +7,4 @@ dist-mac/
 TestResults/
 .github/modernize/
 ntfy-desktop-*.zip
+ntfy-desktop-setup.exe

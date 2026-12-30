@@ -11,9 +11,8 @@ sealed class TrayApp : ApplicationContext
     readonly Feed feed = Store.Load<Feed>("history.json");
     readonly MainForm window;
     readonly Notifier notifier;
-    readonly Listener listener;
+    readonly Subscriptions subscriptions;
     readonly Popups popups;
-    readonly CancellationTokenSource stop = new();
     readonly Icon idleIcon = MakeIcon(unread: false);
     readonly Icon unreadIcon = MakeIcon(unread: true);
     readonly NotifyIcon tray;
@@ -34,6 +33,8 @@ sealed class TrayApp : ApplicationContext
             Store.Save("settings.json", settings);
             if (Store.Override is null) Store.StartsAtLogin = true;
         }
+
+        if (settings.Upgrade()) Store.Save("settings.json", settings);
 
         window = new MainForm(settings, feed);
         _ = window.Handle; // Creates the UI thread context that everything below posts to.
@@ -60,17 +61,17 @@ sealed class TrayApp : ApplicationContext
 
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("NtfyTray/1.0");
-        listener = new Listener(http, feed, () =>
-            (settings.Server, settings.Topics.Select(t => t.Name).ToArray(), settings.GetToken()));
-        listener.Received += OnMessage;
-        listener.Failed += Program.Log;
-        listener.Opened += OnConnected;
-        listener.Refused += topics =>
+        subscriptions = new Subscriptions(http, feed, settings.Subscriptions);
+        subscriptions.Received += OnMessage;
+        subscriptions.Failed += Program.Log;
+        subscriptions.Opened += OnConnected;
+        subscriptions.Connecting += router.NewConnection;
+        subscriptions.Refused += (server, topics) =>
         {
             if (refusalShown) return;
             refusalShown = true;
             Notify(AlertRouter.Notice("No alerts from some topics",
-                $"The server refused: {string.Join(", ", topics)}. Check the access token.", 4));
+                $"{server} refused: {string.Join(", ", topics)}. Check the login under Servers and logins.", 4));
         };
         offline.Tick += (_, _) =>
         {
@@ -90,9 +91,8 @@ sealed class TrayApp : ApplicationContext
         tray = new NotifyIcon { Icon = idleIcon, Text = "ntfy-desktop", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
 
-        listener.StatusChanged += text =>
+        subscriptions.StatusChanged += text =>
         {
-            if (text == "Connecting…") router.NewConnection();
             if (text.StartsWith("Connected") || text == "No topics yet") offline.Stop();
             else if (text != "Connecting…") offline.Enabled = true;
             window.SetStatus(text);
@@ -102,7 +102,7 @@ sealed class TrayApp : ApplicationContext
         window.TopicsChanged += () =>
         {
             refusalShown = false;
-            listener.Restart();
+            subscriptions.Restart();
         };
         window.HistoryCleared += SaveHistory;
         window.Activated += (_, _) => tray.Icon = idleIcon;
@@ -110,11 +110,11 @@ sealed class TrayApp : ApplicationContext
         // Reconnect at once after sleep or a network change instead of waiting for a timeout.
         SystemEvents.PowerModeChanged += (_, e) =>
         {
-            if (e.Mode == PowerModes.Resume) ui.Post(_ => listener.Restart(), null);
+            if (e.Mode == PowerModes.Resume) ui.Post(_ => subscriptions.Restart(), null);
         };
         NetworkChange.NetworkAvailabilityChanged += (_, e) =>
         {
-            if (e.IsAvailable) ui.Post(_ => listener.Restart(), null);
+            if (e.IsAvailable) ui.Post(_ => subscriptions.Restart(), null);
         };
 
         SystemEvents.DisplaySettingsChanged += (_, _) => ui.Post(_ =>
@@ -129,22 +129,16 @@ sealed class TrayApp : ApplicationContext
         // Restarting is held back while an alert is showing or the window is in use.
         selfUpdate = new SelfUpdate(() => settings.AutoUpdate, () => popups.IsEmpty && !window.Visible, Exit);
 
-        Run();
+        subscriptions.Restart(); // Connects.
         if (showWindow || firstRun) ShowWindow();
     }
 
-    async void Run()
-    {
-        // An unexpected failure surfaces through Application.ThreadException and is logged.
-        await listener.RunAsync(stop.Token);
-    }
-
-    void OnConnected(long serverTime)
+    void OnConnected(string server, long serverTime)
     {
         // Saved at once, so alerts sent while the PC is off are fetched even before the first one arrives.
         SaveHistory();
         var changed = false;
-        foreach (var topic in settings.Topics) changed |= topic.Connected(serverTime);
+        foreach (var topic in settings.Topics.Where(t => t.Server == server)) changed |= topic.Connected(serverTime);
         if (changed) Store.Save("settings.json", settings);
     }
 
@@ -158,7 +152,7 @@ sealed class TrayApp : ApplicationContext
     void OnMessage(NtfyMessage message, bool sentWhileAway)
     {
         // The alert comes first: nothing that follows may stand between it and the screen.
-        var topic = settings.Topics.FirstOrDefault(t => t.Name == message.Topic);
+        var topic = Topic.Find(settings.Topics, message);
         switch (router.Route(message, sentWhileAway, topic, paused))
         {
             case CatchUpAction.Show:
@@ -208,7 +202,7 @@ sealed class TrayApp : ApplicationContext
 
     void Exit()
     {
-        stop.Cancel();
+        subscriptions.Stop();
         tray.Visible = false;
         tray.Dispose();
         ExitThread();

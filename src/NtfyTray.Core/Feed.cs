@@ -10,13 +10,16 @@ public sealed partial class Feed
     /// <summary>Newest first.</summary>
     public List<NtfyMessage> Messages { get; set; } = [];
 
-    /// <summary>Server time (Unix seconds) to replay from; 0 before the first connection.</summary>
+    /// <summary>Server time (Unix seconds) of the newest message from any server.</summary>
     public long Since { get; set; }
+
+    /// <summary>Server time to replay from, for each server, as their clocks may differ.</summary>
+    public Dictionary<string, long> Cursors { get; set; } = [];
 
     /// <summary>Ids already received. Kept when the history is cleared.</summary>
     public List<string> Seen { get; set; } = [];
 
-    public bool Add(NtfyMessage m)
+    public bool Add(NtfyMessage m, string? server = null)
     {
         // since= is inclusive, so every reconnect repeats the newest message.
         if (Seen.Contains(m.Id) || Messages.Any(x => x.Id == m.Id)) return false;
@@ -24,6 +27,7 @@ public sealed partial class Feed
         if (Seen.Count > Limit * 2) Seen.RemoveRange(0, Seen.Count - Limit * 2);
         Messages.Insert(0, m);
         if (Messages.Count > Limit) Messages.RemoveRange(Limit, Messages.Count - Limit);
+        if (server is not null) Cursors[server] = Math.Max(From(server), m.Time);
         Since = Math.Max(Since, m.Time);
         return true;
     }
@@ -35,15 +39,21 @@ public sealed partial class Feed
         Messages.Clear();
     }
 
-    public void Opened(long serverTime)
+    public void Opened(long serverTime, string server)
     {
+        if (From(server) == 0) Cursors[server] = serverTime;
+        else Cursors.TryAdd(server, From(server)); // Carries over history from before.
         if (Since == 0) Since = serverTime;
     }
+
+    // History saved before there were several servers has only Since.
+    long From(string server) => Cursors.TryGetValue(server, out var at) ? at : Cursors.Count == 0 ? Since : 0;
 
     public string StreamUrl(string server, IEnumerable<string> topics)
     {
         var url = $"{server.TrimEnd('/')}/{string.Join(",", topics)}/json";
-        return Since > 0 ? $"{url}?since={Since}" : url;
+        var since = From(server);
+        return since > 0 ? $"{url}?since={since}" : url;
     }
 
     public static bool IsValidTopic(string name) => TopicName().IsMatch(name);

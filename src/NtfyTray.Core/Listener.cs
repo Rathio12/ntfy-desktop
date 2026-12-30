@@ -7,7 +7,7 @@ namespace NtfyTray.Core;
 /// Holds one streaming connection to the server and reconnects whenever it drops.
 /// Start it on the UI thread and its events are raised there.
 /// </summary>
-public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, string[] Topics, string? Token)> config)
+public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, string[] Topics, AuthenticationHeaderValue? Login)> config)
 {
     // ntfy sends a keepalive every 45 s, so this much silence means the connection is dead.
     static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(100);
@@ -44,7 +44,7 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
             var status = "Reconnecting…";
             try
             {
-                var (server, all, token) = config();
+                var (server, all, login) = config();
                 var topics = all.Where(t => !refused.Contains(t)).ToArray();
                 if (all.Length > 0 && topics.Length == 0) refused.Clear(); // Nothing left, so try them all again.
                 if (topics.Length == 0) topics = all;
@@ -55,17 +55,17 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
                 }
 
                 StatusChanged?.Invoke("Connecting…");
-                using var request = Request(feed.StreamUrl(server, topics), token);
+                using var request = Request(feed.StreamUrl(server, topics), login);
 
                 using var response = await http.SendAsync(
                     request, HttpCompletionOption.ResponseHeadersRead, current.Token);
                 if (response.IsSuccessStatusCode)
                 {
-                    await Read(response, current);
+                    await Read(server, response, current);
                     wait = 2;
                 }
                 else if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden &&
-                    topics.Length > 1 && await FindRefused(server, topics, token, current.Token))
+                    topics.Length > 1 && await FindRefused(server, topics, login, current.Token))
                 {
                     wait = 0; // Connect again at once, without them.
                 }
@@ -78,7 +78,7 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
                     status = response.StatusCode switch
                     {
                         HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                            "Refused: this topic needs a valid access token",
+                            "Refused: check the login or access token",
                         HttpStatusCode.TooManyRequests => "Server rate limit reached, waiting",
                         var code => $"Server error {(int)code}, retrying",
                     };
@@ -113,23 +113,20 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
         }
     }
 
-    static HttpRequestMessage Request(string url, string? token)
+    static HttpRequestMessage Request(string url, AuthenticationHeaderValue? login)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
-        if (!string.IsNullOrEmpty(token))
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
+        request.Headers.Authorization = login;
         return request;
     }
 
     /// <summary>One refused topic fails the whole subscription, so ask about each.</summary>
-    async Task<bool> FindRefused(string server, string[] topics, string? token, CancellationToken ct)
+    async Task<bool> FindRefused(string server, string[] topics, AuthenticationHeaderValue? login, CancellationToken ct)
     {
         var found = new List<string>();
         foreach (var topic in topics)
         {
-            using var request = Request($"{server.TrimEnd('/')}/{topic}/auth", token);
+            using var request = Request($"{server.TrimEnd('/')}/{topic}/auth", login);
             using var response = await http.SendAsync(request, ct);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) found.Add(topic);
         }
@@ -139,7 +136,7 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
         return true;
     }
 
-    async Task Read(HttpResponseMessage response, CancellationTokenSource current)
+    async Task Read(string server, HttpResponseMessage response, CancellationTokenSource current)
     {
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(current.Token));
         long openedAt = 0;
@@ -154,14 +151,16 @@ public sealed class Listener(HttpClient http, Feed feed, Func<(string Server, st
             if (message?.Event == "open")
             {
                 openedAt = message.Time;
-                feed.Opened(openedAt);
+                feed.Opened(openedAt, server);
                 Safely(() => Opened?.Invoke(openedAt));
                 StatusChanged?.Invoke(refused.Count == 0
                     ? "Connected"
                     : $"Connected. No access to: {string.Join(", ", refused)}");
             }
-            else if (message?.Event == "message" && feed.Add(message))
+            else if (message?.Event == "message")
             {
+                message.Server = server; // Where it came from; never taken from the server's own words.
+                if (!feed.Add(message, server)) continue;
                 var missed = message.Time < openedAt;
                 Safely(() => Received?.Invoke(message, missed));
             }

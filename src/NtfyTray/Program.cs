@@ -22,6 +22,7 @@ static class Program
         }
 
         ApplicationConfiguration.Initialize();
+        Store.MoveOldData(); // Before anything reads the settings.
         Application.SetColorMode(SystemColorMode.Dark); // Scrollbars, menus and dialogs.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>

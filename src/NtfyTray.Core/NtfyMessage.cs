@@ -10,6 +10,8 @@ public sealed class NtfyMessage
     public long Time { get; set; }
     public string Event { get; set; } = "";
     public string Topic { get; set; } = "";
+    /// <summary>The server it came from; null for the app's own notices.</summary>
+    public string? Server { get; set; }
     public string? Title { get; set; }
     public string? Message { get; set; }
     public int Priority { get; set; } = 3;

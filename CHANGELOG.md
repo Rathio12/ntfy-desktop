@@ -1,10 +1,14 @@
 ## 1.1.0
 
+- A real Windows installer, `ntfy-desktop-setup.exe`, with the license shown during setup
+- Your own ntfy servers, with a username and password or an access token for each, and topics from
+  several servers at once
+- On Windows, settings and history are now kept in `%APPDATA%\ntfy`; existing ones move over
 - Windows updates are now verified with the SHA-256 GitHub publishes for each download, so
   releases no longer include `SHA256SUMS.txt`
 - **If you installed 1.0.0, install 1.1.0 by hand once.** 1.0.0 cannot update itself to it.
 
-**Windows:** unzip and run `Install.cmd`. The app is not code-signed, so Windows may warn you.
+**Windows:** download and run `ntfy-desktop-setup.exe`. The zip is what the app updates itself from. The app is not code-signed, so Windows may warn you.
 
 **macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**. Unzip,
 move the app to Applications, and on first launch allow it under System Settings, Privacy & Security.

@@ -29,13 +29,15 @@ jobs:
           path: artifacts
       - run: |
           cd artifacts/ntfy-desktop-windows-x64 && zip -qr ../../ntfy-desktop-windows-x64.zip . && cd ../..
-          cp artifacts/*/ntfy-desktop-osx-*.zip .
+          cp artifacts/*/ntfy-desktop-osx-*.zip artifacts/ntfy-desktop-setup/ntfy-desktop-setup.exe .
       # Lets anyone check that a download was built here from this source.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: ntfy-desktop-*.zip
+          subject-path: |
+            ntfy-desktop-*.zip
+            ntfy-desktop-setup.exe
       # The release notes are the newest entry of the changelog.
       - run: awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-*.zip --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-setup.exe ntfy-desktop-*.zip --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

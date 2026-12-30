@@ -37,6 +37,7 @@ sealed class App : Application
             if (MacStore.Override is null) MacStore.StartsAtLogin = true;
         }
 
+        if (settings.Upgrade()) MacStore.Save("settings.json", settings);
         var window = new MainWindow(settings, feed);
         var popups = new Popups(settings, window.Screens);
         window.Screens.Changed += (_, _) => popups.Arrange();
@@ -73,33 +74,32 @@ sealed class App : Application
 
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop/1.0");
-        var listener = new Listener(http, feed, () =>
-            (settings.Server, settings.Topics.Select(t => t.Name).ToArray(), settings.Token));
-        listener.Failed += MacStore.Log;
-        listener.StatusChanged += text =>
+        var subscriptions = new Subscriptions(http, feed, settings.Subscriptions);
+        subscriptions.Failed += MacStore.Log;
+        subscriptions.Connecting += router.NewConnection;
+        subscriptions.StatusChanged += text =>
         {
-            if (text == "Connecting…") router.NewConnection();
             if (text.StartsWith("Connected") || text == "No topics yet") offline.Stop();
             else if (text != "Connecting…" && !offline.IsEnabled) offline.Start();
             window.SetStatus(text);
         };
-        listener.Opened += time =>
+        subscriptions.Opened += (server, time) =>
         {
             MacStore.Save("history.json", feed);
             var changed = false;
-            foreach (var topic in settings.Topics) changed |= topic.Connected(time);
+            foreach (var topic in settings.Topics.Where(t => t.Server == server)) changed |= topic.Connected(time);
             if (changed) MacStore.Save("settings.json", settings);
         };
-        listener.Refused += names =>
+        subscriptions.Refused += (server, names) =>
         {
             if (refusalShown) return;
             refusalShown = true;
             popups.Show(AlertRouter.Notice("No alerts from some topics",
-                $"The server refused: {string.Join(", ", names)}. Check the access token.", 4));
+                $"{server} refused: {string.Join(", ", names)}. Check the login under Servers and logins.", 4));
         };
-        listener.Received += (message, missed) =>
+        subscriptions.Received += (message, missed) =>
         {
-            var topic = settings.Topics.FirstOrDefault(t => t.Name == message.Topic);
+            var topic = Topic.Find(settings.Topics, message);
             foreach (var hook in settings.Webhooks)
             {
                 if (Webhook.Wants(hook.MinPriority, message, topic)) Forward(hook, message);
@@ -113,12 +113,12 @@ sealed class App : Application
         window.TopicsChanged += () =>
         {
             refusalShown = false;
-            listener.Restart();
+            subscriptions.Restart();
         };
         window.HistoryCleared += () => MacStore.Save("history.json", feed);
         NetworkChange.NetworkAvailabilityChanged += (_, e) =>
         {
-            if (e.IsAvailable) Dispatcher.UIThread.Post(listener.Restart);
+            if (e.IsAvailable) Dispatcher.UIThread.Post(subscriptions.Restart);
         };
 
         // The Mac app only announces a new version; replacing itself has not been tried on a Mac.
@@ -142,7 +142,6 @@ sealed class App : Application
         daily.Start();
         CheckForUpdate();
 
-        var stop = new CancellationTokenSource();
         var pause = new NativeMenuItem("Pause popups");
         pause.Click += (_, _) =>
         {
@@ -163,7 +162,7 @@ sealed class App : Application
             Item("Quit", () =>
             {
                 window.Quitting = true;
-                stop.Cancel();
+                subscriptions.Stop();
                 desktop.Shutdown();
             }),
         };
@@ -171,7 +170,7 @@ sealed class App : Application
         TrayIcon.SetIcons(this, [new TrayIcon { Icon = new WindowIcon(icon), ToolTipText = "ntfy-desktop", Menu = menu }]);
 
         // Started from the UI thread, so every listener event arrives there.
-        Dispatcher.UIThread.Post(async () => await listener.RunAsync(stop.Token));
+        Dispatcher.UIThread.Post(subscriptions.Restart);
         if (firstRun || desktop.Args?.Contains("--background") != true) window.Show();
     }
 }

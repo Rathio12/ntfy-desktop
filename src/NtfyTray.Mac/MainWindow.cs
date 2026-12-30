@@ -18,6 +18,8 @@ sealed class MainWindow : Window
     readonly ListBox messages = new() { Background = Brushes.Transparent };
     readonly TextBlock status = Ui.Label("Starting…", 12, Ui.Muted);
     readonly TextBox name = new() { PlaceholderText = "Topic name" };
+    readonly ComboBox serverList = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    string[] servers = [];
 
     public event Action? TopicsChanged;
     public event Action? HistoryCleared;
@@ -71,24 +73,18 @@ sealed class MainWindow : Window
         };
         login.IsCheckedChanged += (_, _) => MacStore.StartsAtLogin = login.IsChecked == true;
 
-        var token = new TextBox { PasswordChar = '•', PlaceholderText = "Access token (reserved topics)", Text = settings.Token };
-        token.LostFocus += (_, _) =>
-        {
-            var value = string.IsNullOrWhiteSpace(token.Text) ? null : token.Text.Trim();
-            if (value == settings.Token) return;
-            settings.Token = value;
-            Changed();
-        };
+        var logins = Ui.Button("Servers and logins…", EditServers);
 
         var tests = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         tests.Children.Add(Ui.Button("Test popup", () => TestRequested?.Invoke(3)));
         tests.Children.Add(Ui.Button("Test alarm", () => TestRequested?.Invoke(5)));
 
         var hooks = Ui.Button("Webhooks…", () => WebhooksRequested?.Invoke());
-        var bottom = new StackPanel { Spacing = 8, Children = { screen, login, token, hooks, tests } };
+        var bottom = new StackPanel { Spacing = 8, Children = { screen, login, logins, hooks, tests } };
         var heading = Ui.Label("Topics", 18, bold: true);
+        RefreshServers();
         var panel = new DockPanel { Margin = new Thickness(14) };
-        foreach (var (control, dock) in new (Control, Dock)[] { (heading, Dock.Top), (entry, Dock.Top), (bottom, Dock.Bottom) })
+        foreach (var (control, dock) in new (Control, Dock)[] { (heading, Dock.Top), (entry, Dock.Top), (serverList, Dock.Top), (bottom, Dock.Bottom) })
         {
             control.Margin = new Thickness(0, 0, 0, 10);
             DockPanel.SetDock(control, dock);
@@ -169,7 +165,7 @@ sealed class MainWindow : Window
                 Changed();
             });
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
-            row.Children.Add(Ui.Label(topic.Name));
+            row.Children.Add(Ui.Label(topic.Server is null or Servers.Default ? topic.Name : $"{topic.Name}  ({Ui.Host(topic.Server)})"));
             Grid.SetColumn(on, 1);
             row.Children.Add(on);
             Grid.SetColumn(remove, 2);
@@ -186,13 +182,29 @@ sealed class MainWindow : Window
             SetStatus("Topic names use 1 to 64 letters, numbers, - or _.");
             return;
         }
-        if (settings.Topics.All(t => t.Name != value))
+        var server = servers[serverList.SelectedIndex];
+        if (!settings.Topics.Any(t => t.Name == value && t.Server == server))
         {
-            settings.Topics.Add(new Topic { Name = value, IsNew = true });
+            settings.Topics.Add(new Topic { Name = value, Server = server, IsNew = true });
             RefreshTopics();
             Changed();
         }
         name.Text = "";
+    }
+
+    void RefreshServers()
+    {
+        servers = settings.KnownServers();
+        serverList.ItemsSource = servers.Select(s => $"On {Ui.Host(s)}").ToList();
+        serverList.SelectedIndex = Math.Max(0, Array.IndexOf(servers, settings.Server));
+    }
+
+    async void EditServers()
+    {
+        var dialog = new ServerWindow(settings);
+        await dialog.ShowDialog(this);
+        RefreshServers();
+        if (dialog.Changed) Changed();
     }
 
     void Changed()

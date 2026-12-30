@@ -30,7 +30,7 @@ public class ListenerTests
         var got = new List<(string, bool)>();
         var status = new List<string>();
         using var stop = new CancellationTokenSource();
-        var listener = new Listener(new HttpClient(server), feed, () => ("https://ntfy.sh", ["t"], "tok"))
+        var listener = new Listener(new HttpClient(server), feed, () => ("https://ntfy.sh", ["t"], Servers.Login(null, "tok")))
         {
             Delay = (_, _) =>
             {

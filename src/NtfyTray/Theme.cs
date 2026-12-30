@@ -7,6 +7,9 @@ namespace NtfyTray;
 /// <summary>Colours, fonts and the few custom controls of the dark design.</summary>
 static class Theme
 {
+    /// <summary>A server address without its https://, for showing.</summary>
+    public static string Host(string server) => server.StartsWith("https://") ? server[8..] : server;
+
     public static readonly Color Ground = Color.FromArgb(22, 28, 30);
     public static readonly Color Panel = Color.FromArgb(29, 37, 39);
     public static readonly Color Raised = Color.FromArgb(39, 49, 52);

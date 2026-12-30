@@ -1,4 +1,4 @@
-# Builds the Windows installer: runs the tests, then fills dist\ and zips it.
+# Runs the tests, then builds ntfy-desktop-setup.exe (needs Inno Setup 6) and the update zip.
 param([string]$Version = '1.1.0')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -11,6 +11,12 @@ dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:Version=$V
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
-Copy-Item installer/*, LICENSE, NOTICE dist/
+Copy-Item LICENSE, NOTICE dist/
 Compress-Archive dist/* ntfy-desktop-windows-x64.zip -Force
-Write-Host 'Done. Run dist\Install.cmd, or share ntfy-desktop-windows-x64.zip.'
+
+$iscc = "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw 'Install Inno Setup 6 first: winget install JRSoftware.InnoSetup' }
+& $iscc /Qp "/DAppVersion=$Version" installer\ntfy-desktop.iss
+if ($LASTEXITCODE -ne 0) { throw 'The installer was not built.' }
+Write-Host 'Done: ntfy-desktop-setup.exe'

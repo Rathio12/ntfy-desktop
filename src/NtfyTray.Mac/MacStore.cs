@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using NtfyTray.Core;
 
@@ -6,12 +7,50 @@ namespace NtfyDesktop.Mac;
 
 sealed class Settings
 {
-    public string Server { get; set; } = "https://ntfy.sh";
+    /// <summary>The server new topics are added to.</summary>
+    public string Server { get; set; } = Servers.Default;
+    public List<ServerLogin> Logins { get; set; } = [];
     public List<Topic> Topics { get; set; } = [];
-    /// <summary>Kept in settings.json, which only the current user can read.</summary>
+    /// <summary>The single access token of earlier versions; moved into Logins on start.</summary>
     public string? Token { get; set; }
     public string? PopupScreen { get; set; }
     public List<WebhookSetting> Webhooks { get; set; } = [];
+
+    public ServerLogin? LoginFor(string server) => Logins.FirstOrDefault(l => l.Server == server);
+
+    public IReadOnlyList<Subscription> Subscriptions() => Topics
+        .GroupBy(t => t.Server ?? Server)
+        .Select(g => new Subscription(g.Key, g.Select(t => t.Name).ToArray(), LoginFor(g.Key)?.Header()))
+        .ToList();
+
+    public string[] KnownServers() => new[] { Server, Servers.Default }
+        .Concat(Logins.Select(l => l.Server))
+        .Concat(Topics.Select(t => t.Server ?? Server))
+        .Distinct().ToArray();
+
+    /// <summary>Brings settings saved by an earlier version up to date.</summary>
+    public bool Upgrade()
+    {
+        var server = Servers.Normalize(Server) ?? Servers.Default;
+        var changed = server != Server;
+        Server = server;
+        changed |= Topic.Adopt(Topics, Server);
+        if (Token is null) return changed;
+        if (LoginFor(Server) is null) Logins.Add(new ServerLogin { Server = Server, Secret = Token });
+        Token = null;
+        return true;
+    }
+}
+
+sealed class ServerLogin
+{
+    public string Server { get; set; } = "";
+    /// <summary>Empty when the secret is an access token.</summary>
+    public string? User { get; set; }
+    /// <summary>Password or token, in settings.json which only the current user can read.</summary>
+    public string? Secret { get; set; }
+
+    public AuthenticationHeaderValue? Header() => Servers.Login(User, Secret);
 }
 
 sealed class WebhookSetting

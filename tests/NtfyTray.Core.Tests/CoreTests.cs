@@ -135,8 +135,8 @@ public class FeedTests
     public void Server_open_event_sets_the_starting_point()
     {
         var feed = new Feed();
-        feed.Opened(500);
-        feed.Opened(900);
+        feed.Opened(500, "https://ntfy.sh");
+        feed.Opened(900, "https://ntfy.sh");
         Assert.Equal(500, feed.Since);
     }
 

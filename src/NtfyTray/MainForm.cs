@@ -24,7 +24,12 @@ sealed class MainForm : Form
         DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
         BackColor = Theme.Raised, ForeColor = Theme.Text,
     };
-    readonly Field token = new();
+    readonly ComboBox serverList = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+        BackColor = Theme.Raised, ForeColor = Theme.Text,
+    };
+    string[] servers = [];
     Screen[] screens = [];
     bool fillingScreens;
 
@@ -46,8 +51,8 @@ sealed class MainForm : Form
         ForeColor = Theme.Text;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(980, 680);
-        MinimumSize = new Size(760, 650);
+        ClientSize = new Size(980, 700);
+        MinimumSize = new Size(760, 690);
         StartPosition = FormStartPosition.CenterScreen;
         using (var icon = Notifier.Draw(32, unread: false)) Icon = Icon.FromHandle(icon.GetHicon());
 
@@ -91,6 +96,8 @@ sealed class MainForm : Form
         newTopic.Margin = new Padding(0, 0, 0, 8);
         side.Controls.Add(newTopic, 0, 1);
         side.Controls.Add(add, 1, 1);
+        RefreshServers();
+        Row(serverList, 28);
 
         topics.MuteToggled += _ => Store.Save("settings.json", settings);
         topics.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete) RemoveTopic(); };
@@ -129,12 +136,9 @@ sealed class MainForm : Form
         };
         Row(update, 28);
 
-        token.Box.UseSystemPasswordChar = true;
-        token.Box.PlaceholderText = "Only for reserved topics";
-        token.Box.Text = settings.GetToken() ?? "";
-        token.Box.Leave += (_, _) => SaveToken();
-        Row(Caption("Access token"), 20, 2);
-        Row(token, 32);
+        var logins = new FlatButton { Text = "Servers and logins…" };
+        logins.Click += (_, _) => EditServers();
+        Row(logins, 30);
 
         var hooks = new FlatButton { Text = "Webhooks…" };
         hooks.Click += (_, _) => WebhooksRequested?.Invoke();
@@ -210,12 +214,20 @@ sealed class MainForm : Form
         fillingScreens = false;
     }
 
-    void SaveToken()
+    void RefreshServers(string? select = null)
     {
-        var value = token.Box.Text.Trim();
-        if (value == (settings.GetToken() ?? "")) return;
-        settings.SetToken(value);
-        Changed();
+        servers = settings.KnownServers();
+        serverList.Items.Clear();
+        foreach (var server in servers) serverList.Items.Add($"On {Theme.Host(server)}");
+        serverList.SelectedIndex = Math.Max(0, Array.IndexOf(servers, select ?? settings.Server));
+    }
+
+    void EditServers()
+    {
+        using var dialog = new ServerDialog(settings);
+        dialog.ShowDialog(this);
+        RefreshServers();
+        if (dialog.Changed) Changed();
     }
 
     static Label Caption(string text, Font? font = null, Color? color = null) => new()
@@ -262,9 +274,10 @@ sealed class MainForm : Form
             MessageBox.Show(this, "Topic names use 1 to 64 letters, numbers, - or _.", "ntfy-desktop");
             return;
         }
-        if (settings.Topics.All(t => t.Name != name))
+        var server = servers[serverList.SelectedIndex];
+        if (!settings.Topics.Any(t => t.Name == name && t.Server == server))
         {
-            settings.Topics.Add(new Topic { Name = name, IsNew = true });
+            settings.Topics.Add(new Topic { Name = name, Server = server, IsNew = true });
             RefreshTopics();
             Changed();
         }
@@ -316,7 +329,6 @@ sealed class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        SaveToken(); // Closing only hides the window, so the field may never lose focus.
         // Closing the window keeps the app running in the tray.
         if (e.CloseReason == CloseReason.UserClosing)
         {

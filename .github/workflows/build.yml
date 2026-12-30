@@ -2,18 +2,21 @@ name: build
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev]
   pull_request:
     branches: [dev]
   workflow_call:
+    inputs:
+      version:
+        type: string
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  # A release is built with the version of its tag. Not named VERSION: MSBuild would read that itself.
-  APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2.0' }}
+  # release.yml passes the version being released. Not named VERSION: MSBuild would read that itself.
+  APP_VERSION: ${{ inputs.version || 'v1.3.0' }}
 
 jobs:
   windows:
@@ -83,7 +86,7 @@ jobs:
             exit 0
           fi
           # A push made by a workflow starts no other workflow, so start them here.
-          for workflow in build.yml pages.yml archive.yml; do
+          for workflow in release.yml pages.yml archive.yml; do
             gh workflow run "$workflow" --ref main
           done
         env:

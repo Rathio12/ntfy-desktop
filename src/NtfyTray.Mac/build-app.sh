@@ -7,7 +7,7 @@ rid=osx-arm64
 app="../../dist-mac/ntfy-desktop.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-version="${APP_VERSION:-1.2.0}"
+version="${APP_VERSION:-1.3.0}"
 dotnet publish . -p:Version="$version" -c Release -r "$rid" --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"

@@ -1,22 +1,47 @@
 name: release
 
+# Every change to main is released under a new version tag. Pushing a v* tag by hand works too.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# One at a time, so two releases cannot pick the same number.
+concurrency:
+  group: release
+
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag=$GITHUB_REF_NAME; else tag=$(sh scripts/next-version.sh); fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
     permissions:
       contents: write
       pull-requests: write
       actions: write
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -24,6 +49,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
@@ -36,8 +63,15 @@ jobs:
           subject-path: |
             ntfy-desktop-*.zip
             ntfy-desktop-setup.exe
-      # The release notes are the newest entry of the changelog.
-      - run: awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-setup.exe ntfy-desktop-*.zip --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+      # The notes are the changelog entry for this version, or else the commits since the last one.
+      # Creating the release also creates the tag.
+      - run: |
+          awk -v v="${TAG#v}" '/^## /{p=($2==v)} p' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            previous=$(git tag -l 'v*.*.*' --sort=-v:refname | grep -vx "$TAG" | head -n 1)
+            { echo "## ${TAG#v}"; echo; git log --no-merges --pretty='- %s' "${previous:+$previous..}HEAD"; } > notes.md
+          fi
+          gh release create "$TAG" ntfy-desktop-setup.exe ntfy-desktop-*.zip --target "$GITHUB_SHA" --title "ntfy-desktop $TAG" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}

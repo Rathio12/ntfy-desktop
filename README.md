@@ -2,7 +2,7 @@
 <h1 align="center">ntfy-desktop</h1>
 <p align="center">Your <a href="https://ntfy.sh">ntfy</a> alerts on Windows and macOS. They stay on screen until you click them.</p>
 <p align="center">
-  <a href="https://github.com/Rathio12/ntfy-desktop/actions/workflows/build.yml"><img src="https://github.com/Rathio12/ntfy-desktop/actions/workflows/build.yml/badge.svg?branch=main" alt="build status"></a>
+  <a href="https://github.com/Rathio12/ntfy-desktop/actions/workflows/release.yml"><img src="https://github.com/Rathio12/ntfy-desktop/actions/workflows/release.yml/badge.svg?branch=main" alt="release status"></a>
 </p>
 
 This is an **unofficial** client for the open source

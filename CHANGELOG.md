@@ -1,3 +1,17 @@
+## 1.3.0
+
+- **Update alerts:** a card tells you when a new version is out, checked at startup and every few
+  hours. Installed copies on Windows update with **Update now**
+- **Webhooks:** Discord and Slack posts appear as NTFY with the logo. Discord posts show the
+  alert's title and text, its topic, server and priority
+- Fixed the Windows app closing right after it was started on some PCs
+- Security: a password written into a server address is never posted to a webhook
+
+**Windows:** download and run `ntfy-desktop-setup.exe`. The app is not code-signed, so Windows may
+warn you: choose **More info**, then **Run anyway**.
+
+**macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**.
+
 ## 1.2.0
 
 - **Send messages** from the app, with title, priority, tags and a link

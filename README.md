@@ -31,7 +31,7 @@ Download from the [latest release](https://github.com/Rathio12/ntfy-desktop/rele
 **Windows:** unzip and double-click `Install.cmd`. No .NET install is needed. The app is not
 code-signed, so Windows may warn about it. Remove it with `Install.cmd -Uninstall`.
 
-**macOS:** unzip the `arm64` (Apple Silicon) or `x64` (Intel) file, move `ntfy-desktop.app` to
+**macOS:** needs an Apple Silicon Mac (M1 or newer). Unzip the download, move `ntfy-desktop.app` to
 Applications and open it. It is not notarized, so allow it under System Settings,
 Privacy & Security.
 

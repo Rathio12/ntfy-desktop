@@ -1,8 +1,9 @@
 #!/bin/sh
-# Builds ntfy-desktop.app. Run on a Mac with the .NET 10 SDK: ./build-app.sh [osx-arm64|osx-x64]
+# Builds ntfy-desktop.app. Run on a Mac with the .NET 10 SDK: ./build-app.sh
+# Apple Silicon only.
 set -eu
 cd "$(dirname "$0")"
-rid="${1:-osx-$(uname -m | sed 's/x86_64/x64/')}"
+rid=osx-arm64
 app="../../dist-mac/ntfy-desktop.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"

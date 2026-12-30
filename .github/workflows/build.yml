@@ -1,0 +1,62 @@
+name: build
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/NtfyTray.Core.Tests
+      - run: dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+      - run: Copy-Item installer/*, LICENSE, NOTICE dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ntfy-desktop-windows-x64
+          path: dist
+
+  macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: sh src/NtfyTray.Mac/build-app.sh ${{ matrix.rid }}
+      # Zipped here because artifacts do not keep the executable bit.
+      - run: cp LICENSE NOTICE dist-mac/ && cd dist-mac && zip -qry ../ntfy-desktop-${{ matrix.rid }}.zip .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ntfy-desktop-${{ matrix.rid }}
+          path: ntfy-desktop-${{ matrix.rid }}.zip
+
+  # Dependabot's small updates go into dev by themselves once both builds pass.
+  automerge:
+    needs: [windows, macos]
+    if: github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v3
+      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --squash "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}

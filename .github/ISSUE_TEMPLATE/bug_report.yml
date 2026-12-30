@@ -1,0 +1,28 @@
+name: Bug report
+description: Something in the desktop app does not work
+labels: [bug]
+body:
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, macOS (Apple Silicon), macOS (Intel)]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Do not paste topic names or access tokens. Anyone who knows a topic name can read it.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: error.log
+      description: In %APPDATA%\ntfy-desktop on Windows, ~/Library/Application Support/ntfy-desktop on macOS.
+      render: text

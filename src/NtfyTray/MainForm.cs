@@ -1,0 +1,315 @@
+using System.Diagnostics;
+using NtfyTray.Core;
+
+namespace NtfyTray;
+
+/// <summary>Topics and settings on the left, message history on the right.</summary>
+sealed class MainForm : Form
+{
+    readonly Settings settings;
+    readonly Feed feed;
+
+    readonly Field newTopic = new() { Dock = DockStyle.Fill };
+    readonly TopicList topics = new() { Dock = DockStyle.Fill, BackColor = Theme.Panel };
+    readonly MessageList messages = new() { Dock = DockStyle.Fill, BackColor = Theme.Ground };
+    readonly Label empty = Caption("No messages yet. Add a topic on the left.");
+    readonly Panel detail = new() { Dock = DockStyle.Bottom, Height = 180, BackColor = Theme.Panel, Padding = new Padding(16, 12, 16, 12), Visible = false };
+    readonly Label detailTitle = new() { Dock = DockStyle.Top, Height = 28, Font = Theme.Strong, ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
+    readonly TextBox detailText = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Theme.Panel, ForeColor = Theme.Muted, ScrollBars = ScrollBars.Vertical };
+    readonly FlatButton openLink = new() { Text = "Open link", Primary = true, Size = new Size(104, 32) };
+    readonly Label status = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Text = "Starting…", UseMnemonic = false };
+
+    readonly ComboBox screenList = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+        BackColor = Theme.Raised, ForeColor = Theme.Text,
+    };
+    readonly Field token = new();
+    Screen[] screens = [];
+    bool fillingScreens;
+
+    public event Action? TopicsChanged;
+    public event Action? HistoryCleared;
+    public event Action? ScreenChanged;
+    public event Action<int>? TestRequested;
+
+    public MainForm(Settings settings, Feed feed)
+    {
+        this.settings = settings;
+        this.feed = feed;
+
+        SuspendLayout();
+        Text = "ntfy-desktop";
+        Font = Theme.Body;
+        BackColor = Theme.Ground;
+        ForeColor = Theme.Text;
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(980, 640);
+        MinimumSize = new Size(760, 560);
+        StartPosition = FormStartPosition.CenterScreen;
+        using (var icon = Notifier.Draw(32, unread: false)) Icon = Icon.FromHandle(icon.GetHicon());
+
+        Controls.Add(Content());
+        Controls.Add(Sidebar());
+        ResumeLayout();
+
+        RefreshTopics();
+        RefreshMessages();
+    }
+
+    Control Sidebar()
+    {
+        var side = new TableLayoutPanel { Dock = DockStyle.Left, Width = 264, BackColor = Theme.Panel, ColumnCount = 2, Padding = new Padding(14) };
+        side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        side.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
+
+        void Row(Control control, int height, int gap = 8)
+        {
+            var row = side.RowStyles.Count;
+            side.RowStyles.Add(height > 0 ? new RowStyle(SizeType.Absolute, height + gap) : new RowStyle(SizeType.Percent, 100));
+            control.Dock = DockStyle.Fill;
+            control.Margin = new Padding(0, 0, 0, gap);
+            side.Controls.Add(control, 0, row);
+            side.SetColumnSpan(control, 2);
+        }
+
+        newTopic.Box.PlaceholderText = "Topic name";
+        newTopic.Box.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            AddTopic();
+        };
+        var add = new FlatButton { Text = "Add", Primary = true, Dock = DockStyle.Fill, Margin = new Padding(8, 0, 0, 8) };
+        add.Click += (_, _) => AddTopic();
+
+        side.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        side.Controls.Add(Caption("Topics", Theme.Heading, Theme.Text), 0, 0);
+        side.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        newTopic.Margin = new Padding(0, 0, 0, 8);
+        side.Controls.Add(newTopic, 0, 1);
+        side.Controls.Add(add, 1, 1);
+
+        topics.MuteToggled += _ => Store.Save("settings.json", settings);
+        topics.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete) RemoveTopic(); };
+        Row(topics, 0);
+        var remove = new FlatButton { Text = "Remove selected topic" };
+        remove.Click += (_, _) => RemoveTopic();
+        Row(remove, 30, 18);
+
+        var sticky = new Toggle { Text = "Popups stay until clicked", Checked = settings.StickyPopups };
+        screenList.Enabled = sticky.Checked;
+        RefreshScreens();
+        screenList.SelectedIndexChanged += (_, _) =>
+        {
+            if (fillingScreens) return;
+            settings.PopupScreen = screenList.SelectedIndex > 0 ? screens[screenList.SelectedIndex - 1].DeviceName : null;
+            Store.Save("settings.json", settings);
+            ScreenChanged?.Invoke();
+        };
+        sticky.CheckedChanged += (_, _) =>
+        {
+            settings.StickyPopups = screenList.Enabled = sticky.Checked;
+            Store.Save("settings.json", settings);
+        };
+        Row(sticky, 28);
+        Row(screenList, 28);
+
+        var startup = new Toggle { Text = "Start with Windows", Checked = Store.StartsAtLogin, Enabled = Store.Override is null };
+        startup.CheckedChanged += (_, _) => Store.StartsAtLogin = startup.Checked;
+        Row(startup, 28);
+
+        token.Box.UseSystemPasswordChar = true;
+        token.Box.PlaceholderText = "Only for reserved topics";
+        token.Box.Text = settings.GetToken() ?? "";
+        token.Box.Leave += (_, _) => SaveToken();
+        Row(Caption("Access token"), 20, 2);
+        Row(token, 32);
+
+        var tests = new TableLayoutPanel { ColumnCount = 2 };
+        tests.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        tests.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        var test = new FlatButton { Text = "Test popup", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 4, 0) };
+        test.Click += (_, _) => TestRequested?.Invoke(3);
+        var alarm = new FlatButton { Text = "Test alarm", Dock = DockStyle.Fill, Margin = new Padding(4, 0, 0, 0) };
+        alarm.Click += (_, _) => TestRequested?.Invoke(5);
+        tests.Controls.Add(test, 0, 0);
+        tests.Controls.Add(alarm, 1, 0);
+        Row(tests, 32, 0);
+        return side;
+    }
+
+    Control Content()
+    {
+        var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 14, 12, 12) };
+
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 58, ColumnCount = 2, RowCount = 2 };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+        var heading = Caption("Messages", Theme.Heading, Theme.Text);
+        heading.Margin = status.Margin = new Padding(0);
+        var clear = new FlatButton { Text = "Clear history", Dock = DockStyle.Top, Height = 30, Margin = new Padding(0) };
+        clear.Click += (_, _) =>
+        {
+            feed.Clear();
+            RefreshMessages();
+            HistoryCleared?.Invoke();
+        };
+        header.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        header.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(status, 0, 1);
+        header.Controls.Add(clear, 1, 0);
+
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+        openLink.Margin = new Padding(0, 6, 0, 0);
+        openLink.Click += (_, _) => OpenSelected();
+        actions.Controls.Add(openLink);
+        detail.Controls.Add(detailText);
+        detail.Controls.Add(detailTitle);
+        detail.Controls.Add(actions);
+
+        empty.Dock = DockStyle.Fill;
+        empty.TextAlign = ContentAlignment.MiddleCenter;
+        messages.SelectedIndexChanged += (_, _) => ShowDetail();
+        messages.DoubleClick += (_, _) => OpenSelected();
+
+        content.Controls.Add(messages);
+        content.Controls.Add(empty);
+        content.Controls.Add(detail);
+        content.Controls.Add(header);
+        return content;
+    }
+
+    /// <summary>Lists the monitors that are plugged in now.</summary>
+    public void RefreshScreens()
+    {
+        fillingScreens = true;
+        screens = Screen.AllScreens;
+        screenList.Items.Clear();
+        screenList.Items.Add("On the main screen");
+        for (var i = 0; i < screens.Length; i++)
+        {
+            screenList.Items.Add($"On screen {i + 1} ({screens[i].Bounds.Width}×{screens[i].Bounds.Height})");
+        }
+        screenList.SelectedIndex = Array.FindIndex(screens, s => s.DeviceName == settings.PopupScreen) + 1;
+        fillingScreens = false;
+    }
+
+    void SaveToken()
+    {
+        var value = token.Box.Text.Trim();
+        if (value == (settings.GetToken() ?? "")) return;
+        settings.SetToken(value);
+        Changed();
+    }
+
+    static Label Caption(string text, Font? font = null, Color? color = null) => new()
+    {
+        Text = text, Font = font ?? Theme.Small, ForeColor = color ?? Theme.Muted,
+        AutoSize = false, Dock = DockStyle.Fill, Margin = new Padding(0),
+    };
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.Frame(this, Theme.Line);
+    }
+
+    public void SetStatus(string text) =>
+        status.Text = !settings.StickyPopups && Notifier.BlockedByWindows
+            ? $"{text}. Notifications are turned off in Windows Settings"
+            : text;
+
+    public void RefreshMessages()
+    {
+        var selected = Selected?.Id;
+        messages.BeginUpdate();
+        messages.Items.Clear();
+        foreach (var m in feed.Messages) messages.Items.Add(m);
+        messages.SelectedItem = feed.Messages.FirstOrDefault(m => m.Id == selected);
+        messages.EndUpdate();
+        messages.Visible = feed.Messages.Count > 0;
+        empty.Visible = feed.Messages.Count == 0;
+        ShowDetail();
+    }
+
+    void RefreshTopics()
+    {
+        topics.Items.Clear();
+        foreach (var topic in settings.Topics) topics.Items.Add(topic);
+    }
+
+    void AddTopic()
+    {
+        var name = newTopic.Box.Text.Trim();
+        if (!Feed.IsValidTopic(name))
+        {
+            MessageBox.Show(this, "Topic names use 1 to 64 letters, numbers, - or _.", "ntfy-desktop");
+            return;
+        }
+        if (settings.Topics.All(t => t.Name != name))
+        {
+            settings.Topics.Add(new Topic { Name = name, IsNew = true });
+            RefreshTopics();
+            Changed();
+        }
+        newTopic.Box.Clear();
+    }
+
+    void RemoveTopic()
+    {
+        if (topics.SelectedItem is not Topic topic) return;
+        settings.Topics.Remove(topic);
+        RefreshTopics();
+        Changed();
+    }
+
+    void Changed()
+    {
+        Store.Save("settings.json", settings);
+        TopicsChanged?.Invoke();
+    }
+
+    NtfyMessage? Selected => messages.SelectedItem as NtfyMessage;
+
+    static string? Link(NtfyMessage? m) =>
+        new[] { m?.Click }
+            .Concat(m?.Actions?.Where(a => a.Action == "view").Select(a => a.Url) ?? [])
+            .Append(m?.Attachment?.Url)
+            .FirstOrDefault(Display.IsWebLink);
+
+    void ShowDetail()
+    {
+        var m = Selected;
+        detail.Visible = m is not null;
+        if (m is null) return;
+        openLink.Visible = Link(m) is not null;
+        detailTitle.Text = Display.Title(m);
+        string?[] lines =
+        [
+            m.Message,
+            Display.PlainTags(m) is { Length: > 0 } tags ? $"Tags: {tags}" : null,
+            Link(m) is { } link ? $"Link: {link}" : null,
+        ];
+        detailText.Text = string.Join("\n\n", lines.Where(l => !string.IsNullOrEmpty(l))).ReplaceLineEndings("\r\n");
+    }
+
+    void OpenSelected()
+    {
+        if (Link(Selected) is { } url) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        SaveToken(); // Closing only hides the window, so the field may never lose focus.
+        // Closing the window keeps the app running in the tray.
+        if (e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+        base.OnFormClosing(e);
+    }
+}

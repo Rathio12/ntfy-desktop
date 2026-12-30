@@ -1,0 +1,43 @@
+ntfy-desktop
+Licensed under the Apache License 2.0 (see LICENSE).
+
+This is an unofficial client. It is not affiliated with or endorsed by the ntfy project.
+
+Third-party material
+--------------------
+
+ntfy, https://github.com/binwiederhier/ntfy
+by Philipp C. Heckel, dual licensed under Apache 2.0 and GPLv2.
+src/NtfyTray.Core/emojis.json was generated from web/src/app/emojis.js and is used
+here under the Apache License 2.0. The app talks to ntfy's public subscribe API.
+
+The logo files in assets/ are the ntfy project's own, copied unchanged from its
+repository (ntfy.ico is assembled from the 512 pixel logo), and used under the
+Apache License 2.0. The license grants no trademark rights: the ntfy name and
+logo belong to the ntfy project, and this client does not claim to be official.
+
+gemoji, https://github.com/github/gemoji
+The original source of the emoji data, under the MIT license:
+
+Copyright (c) 2019 GitHub, Inc.
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.

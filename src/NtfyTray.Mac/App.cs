@@ -1,0 +1,133 @@
+using System.Net.NetworkInformation;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using NtfyTray.Core;
+
+namespace NtfyDesktop.Mac;
+
+/// <summary>Menu bar app: the same listener and alert rules as the Windows app.</summary>
+sealed class App : Application
+{
+    public override void Initialize()
+    {
+        Name = "ntfy-desktop";
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant = ThemeVariant.Dark;
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) Start(desktop);
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    void Start(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var settings = MacStore.Load<Settings>("settings.json");
+        var feed = MacStore.Load<Feed>("history.json");
+        var firstRun = !MacStore.Exists("settings.json");
+        if (firstRun)
+        {
+            MacStore.Save("settings.json", settings);
+            if (MacStore.Override is null) MacStore.StartsAtLogin = true;
+        }
+
+        var window = new MainWindow(settings, feed);
+        var popups = new Popups(settings, window.Screens);
+        window.Screens.Changed += (_, _) => popups.Arrange();
+        window.TestRequested += priority => popups.Show(AlertRouter.Notice(
+            priority >= 5 ? "Test alarm" : "Test popup", "This is what an alert looks like.", priority));
+
+        var router = new AlertRouter();
+        var paused = false;
+        var refusalShown = false;
+        var offline = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+        offline.Tick += (_, _) =>
+        {
+            offline.Stop();
+            popups.Show(AlertRouter.Notice("Alerts are not arriving", "No connection to the server for 5 minutes.", 4));
+        };
+
+        var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop/1.0");
+        var listener = new Listener(http, feed, () =>
+            (settings.Server, settings.Topics.Select(t => t.Name).ToArray(), settings.Token));
+        listener.Failed += MacStore.Log;
+        listener.StatusChanged += text =>
+        {
+            if (text == "Connecting…") router.NewConnection();
+            if (text.StartsWith("Connected") || text == "No topics yet") offline.Stop();
+            else if (text != "Connecting…" && !offline.IsEnabled) offline.Start();
+            window.SetStatus(text);
+        };
+        listener.Opened += time =>
+        {
+            MacStore.Save("history.json", feed);
+            var changed = false;
+            foreach (var topic in settings.Topics) changed |= topic.Connected(time);
+            if (changed) MacStore.Save("settings.json", settings);
+        };
+        listener.Refused += names =>
+        {
+            if (refusalShown) return;
+            refusalShown = true;
+            popups.Show(AlertRouter.Notice("No alerts from some topics",
+                $"The server refused: {string.Join(", ", names)}. Check the access token.", 4));
+        };
+        listener.Received += (message, missed) =>
+        {
+            var action = router.Route(message, missed, settings.Topics.FirstOrDefault(t => t.Name == message.Topic), paused);
+            if (action == CatchUpAction.Show) popups.Show(message);
+            else if (action == CatchUpAction.Summarize) popups.Show(AlertRouter.Summary());
+            MacStore.Save("history.json", feed);
+            window.RefreshMessages();
+        };
+        window.TopicsChanged += () =>
+        {
+            refusalShown = false;
+            listener.Restart();
+        };
+        window.HistoryCleared += () => MacStore.Save("history.json", feed);
+        NetworkChange.NetworkAvailabilityChanged += (_, e) =>
+        {
+            if (e.IsAvailable) Dispatcher.UIThread.Post(listener.Restart);
+        };
+
+        var stop = new CancellationTokenSource();
+        var pause = new NativeMenuItem("Pause popups");
+        pause.Click += (_, _) =>
+        {
+            paused = !paused;
+            pause.Header = paused ? "Resume popups" : "Pause popups";
+        };
+        NativeMenuItem Item(string header, Action click)
+        {
+            var item = new NativeMenuItem(header);
+            item.Click += (_, _) => click();
+            return item;
+        }
+        var menu = new NativeMenu
+        {
+            Item("Open", () => { window.Show(); window.Activate(); }),
+            pause,
+            Item("Dismiss all popups", popups.DismissAll),
+            Item("Quit", () =>
+            {
+                window.Quitting = true;
+                stop.Cancel();
+                desktop.Shutdown();
+            }),
+        };
+        using var icon = AssetLoader.Open(new Uri("avares://ntfy-desktop/icon.png"));
+        TrayIcon.SetIcons(this, [new TrayIcon { Icon = new WindowIcon(icon), ToolTipText = "ntfy-desktop", Menu = menu }]);
+
+        // Started from the UI thread, so every listener event arrives there.
+        Dispatcher.UIThread.Post(async () => await listener.RunAsync(stop.Token));
+        if (firstRun || desktop.Args?.Contains("--background") != true) window.Show();
+    }
+}

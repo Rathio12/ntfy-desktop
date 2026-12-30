@@ -1,0 +1,21 @@
+# Updates are opened against dev. They reach main only through dev.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /src/NtfyTray.Core
+      - /src/NtfyTray
+      - /src/NtfyTray.Mac
+      - /tests/NtfyTray.Core.Tests
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly

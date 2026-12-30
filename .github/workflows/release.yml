@@ -1,0 +1,33 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
+      pull-requests: write
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - run: |
+          cd artifacts/ntfy-desktop-windows-x64 && zip -qr ../../ntfy-desktop-windows-x64.zip . && cd ../..
+          cp artifacts/*/ntfy-desktop-osx-*.zip .
+          sha256sum ntfy-desktop-*.zip > SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-*.zip SHA256SUMS.txt --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file CHANGELOG.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

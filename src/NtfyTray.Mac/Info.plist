@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>CFBundleIconFile</key><string>ntfy</string>
+  <key>CFBundleName</key><string>ntfy-desktop</string>
+  <key>CFBundleIdentifier</key><string>io.github.ntfy-desktop</string>
+  <key>CFBundleExecutable</key><string>ntfy-desktop</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <!-- Menu bar app: no Dock icon. -->
+  <key>LSUIElement</key><true/>
+</dict>
+</plist>

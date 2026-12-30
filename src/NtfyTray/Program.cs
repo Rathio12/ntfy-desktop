@@ -1,0 +1,38 @@
+namespace NtfyTray;
+
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        var name = Store.Override is null ? "ntfy-desktop" : "ntfy-desktop.Test";
+        using var mutex = new Mutex(true, name, out var first);
+        using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Show");
+        if (!first)
+        {
+            // Already running: ask that copy to open its window.
+            showSignal.Set();
+            return;
+        }
+
+        ApplicationConfiguration.Initialize();
+        Application.SetColorMode(SystemColorMode.Dark); // Scrollbars, menus and dialogs.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+        {
+            Log(e.Exception);
+            MessageBox.Show(e.Exception.Message, "ntfy-desktop");
+        };
+        Application.Run(new TrayApp(!args.Contains("--background"), showSignal));
+    }
+
+    public static void Log(Exception e)
+    {
+        try
+        {
+            Directory.CreateDirectory(Store.Folder);
+            File.AppendAllText(Path.Combine(Store.Folder, "error.log"), $"{DateTime.Now:O} {e}\n");
+        }
+        catch (IOException) { }
+    }
+}

@@ -1,0 +1,15 @@
+## 1.0.0
+
+First release of ntfy-desktop, an unofficial desktop client for
+[ntfy](https://github.com/binwiederhier/ntfy).
+
+- Runs in the tray (Windows) or menu bar (macOS) and can start at login
+- Popups that stay until clicked, on the screen you choose
+- Priorities 1 to 5, with a 2 second alarm for priority 5
+- Catches up on messages sent while the computer was off
+- Dark design
+
+**Windows:** unzip and run `Install.cmd`. The app is not code-signed, so Windows may warn you.
+
+**macOS:** built by CI and **not yet tested on a Mac**. Unzip, move the app to Applications,
+and on first launch allow it under System Settings, Privacy & Security.

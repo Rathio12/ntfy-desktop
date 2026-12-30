@@ -1,0 +1,89 @@
+<p align="center"><img src="assets/ntfy-512.png" alt="ntfy logo" width="120"></p>
+<h1 align="center">ntfy-desktop</h1>
+<p align="center">Your <a href="https://ntfy.sh">ntfy</a> alerts on Windows and macOS. They stay on screen until you click them.</p>
+<p align="center">
+  <a href="https://github.com/Rathio12/ntfy-desktop/actions/workflows/build.yml"><img src="https://github.com/Rathio12/ntfy-desktop/actions/workflows/build.yml/badge.svg?branch=main" alt="build status"></a>
+</p>
+
+This is an **unofficial** client for the open source
+[**ntfy**](https://github.com/binwiederhier/ntfy) project by Philipp C. Heckel.
+It is not affiliated with or endorsed by ntfy.
+
+![The app window on Windows](docs/screenshot.png)
+
+| System | Status |
+|--------|--------|
+| Windows 10 (1809) or newer | Tested on Windows 11 |
+| macOS 13 or newer | **Not tested on a Mac yet.** Built by CI only |
+
+## Features
+
+- Runs in the tray or menu bar and can start at login
+- Popups that stay until you click them, on the screen you choose
+- Catches up on messages sent while the computer was off
+- Dark design
+
+## Install
+
+Download from the [latest release](https://github.com/Rathio12/ntfy-desktop/releases/latest).
+
+**Windows:** unzip and double-click `Install.cmd`. No .NET install is needed. The app is not
+code-signed, so Windows may warn about it. Remove it with `Install.cmd -Uninstall`.
+
+**macOS:** unzip the `arm64` (Apple Silicon) or `x64` (Intel) file, move `ntfy-desktop.app` to
+Applications and open it. It is not notarized, so allow it under System Settings,
+Privacy & Security.
+
+Then type your topic name and press Add. Closing the window keeps the app running.
+
+## Priorities
+
+| Priority | Popup | Sound |
+|----------|-------|-------|
+| 1 min | none, history only | none |
+| 2 low | yes | none |
+| 3 default | yes | notify sound |
+| 4 high | red edge, goes ahead of lower ones | warning sound |
+| 5 urgent | red edge, goes ahead of all others | 2 second alarm |
+
+Right-click a popup to dismiss all. A switched-off topic is silent.
+
+## Limits
+
+- A computer that is asleep or off receives nothing until it wakes. ntfy.sh keeps messages
+  for about 12 hours, so older ones are lost.
+- Action buttons other than "open a link" are not supported.
+- You cannot send messages from the app.
+
+## Build
+
+Needs the .NET 10 SDK.
+
+    dotnet test tests/NtfyTray.Core.Tests
+
+    # Windows
+    dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+    copy installer\* dist\
+
+    # macOS (run on a Mac)
+    sh src/NtfyTray.Mac/build-app.sh
+
+| Folder | Contents |
+|--------|----------|
+| `src/NtfyTray.Core` | Connection, alert rules and formatting, shared by both apps |
+| `src/NtfyTray` | Windows app (Windows Forms) |
+| `src/NtfyTray.Mac` | macOS app (Avalonia) |
+
+See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
+
+## Support the original project
+
+Everything here rests on ntfy. If it is useful to you, please support its author:
+[GitHub Sponsors](https://github.com/sponsors/binwiederhier),
+[Liberapay](https://liberapay.com/ntfy) or an [ntfy Pro plan](https://ntfy.sh).
+
+## Credits and license
+
+[Apache License 2.0](LICENSE). The logo and emoji table come from
+[ntfy](https://github.com/binwiederhier/ntfy); the emoji data originally from
+[gemoji](https://github.com/github/gemoji). See [NOTICE](NOTICE).

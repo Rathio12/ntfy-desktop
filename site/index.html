@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ntfy-desktop: ntfy alerts on Windows and macOS</title>
+<meta name="description" content="Unofficial desktop client for ntfy. Alerts that stay on screen until you click them.">
+<link rel="icon" href="ntfy-512.png">
+<style>
+  :root { color-scheme: dark; --ground:#161c1e; --panel:#1d2527; --text:#e8efee; --muted:#92a4a6; --accent:#4ebea6; }
+  body { margin:0; background:var(--ground); color:var(--text); font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:56px 24px; }
+  header { display:flex; gap:20px; align-items:center; }
+  header img { width:84px; height:84px; }
+  h1 { margin:0; font-size:2.2rem; line-height:1.2; }
+  h2 { margin-top:2.4em; font-size:1.3rem; }
+  p.lead { color:var(--muted); font-size:1.15rem; }
+  a { color:var(--accent); }
+  .button { display:inline-block; margin:6px 10px 6px 0; padding:11px 20px; border-radius:8px; background:var(--accent); color:var(--ground); font-weight:600; text-decoration:none; }
+  .button.quiet { background:var(--panel); color:var(--text); }
+  .shot { width:100%; border-radius:10px; margin-top:28px; }
+  :focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="ntfy-512.png" alt="ntfy logo">
+    <h1>ntfy-desktop</h1>
+  </header>
+  <p class="lead">Your <a href="https://ntfy.sh">ntfy</a> alerts on Windows and macOS. They stay on screen until you click them.</p>
+  <a class="button" href="https://github.com/Rathio12/ntfy-desktop/releases/latest">Download</a>
+  <a class="button quiet" href="https://github.com/Rathio12/ntfy-desktop">Source code</a>
+  <img class="shot" src="screenshot.png" alt="The ntfy-desktop window on Windows, with topics on the left and messages on the right">
+
+  <h2>What it does</h2>
+  <ul>
+    <li>Runs in the tray or menu bar and can start at login</li>
+    <li>Popups on the screen you choose, with a 2 second alarm for priority 5</li>
+    <li>Catches up on messages sent while the computer was off</li>
+  </ul>
+  <p>The macOS app is built automatically and has not been tested on a Mac yet.</p>
+
+  <h2>Support ntfy</h2>
+  <p>This app is an unofficial client. The service, the protocol and the logo are
+  <a href="https://github.com/binwiederhier/ntfy">ntfy</a>, made by Philipp C. Heckel.
+  If it is useful to you, please support the original project:
+  <a href="https://github.com/sponsors/binwiederhier">GitHub Sponsors</a>,
+  <a href="https://liberapay.com/ntfy">Liberapay</a> or an
+  <a href="https://ntfy.sh">ntfy Pro plan</a>.</p>
+</main>
+</body>
+</html>

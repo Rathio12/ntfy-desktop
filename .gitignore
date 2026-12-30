@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+dist-mac/
+*.user
+.vs/
+TestResults/
+.github/modernize/

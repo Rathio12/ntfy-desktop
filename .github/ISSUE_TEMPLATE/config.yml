@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: ntfy itself (server, phone apps, web app)
+    url: https://github.com/binwiederhier/ntfy/issues
+    about: Problems with the ntfy service belong to the original project.
+  - name: ntfy documentation
+    url: https://docs.ntfy.sh
+    about: How topics, priorities and publishing work.

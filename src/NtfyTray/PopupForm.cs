@@ -1,0 +1,105 @@
+using System.Diagnostics;
+using NtfyTray.Core;
+
+namespace NtfyTray;
+
+/// <summary>One notification card. It stays until clicked and never takes keyboard focus.</summary>
+sealed class PopupForm : Form
+{
+    public const int LogicalWidth = 380;
+    public const int LogicalHeight = 156;
+
+    readonly Label more = new() { TextAlign = ContentAlignment.MiddleRight };
+    // Shared by all cards: disposing a form does not dispose the fonts given to its controls.
+    static readonly Dictionary<(string, float), Font> Fonts = [];
+
+    public event Action? Dismissed;
+    public event Action? DismissedAll;
+
+    public PopupForm(NtfyMessage m, Screen screen)
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        BackColor = Theme.Panel;
+        Location = screen.WorkingArea.Location;
+        _ = Handle; // Created on the target screen, so DeviceDpi is that screen's.
+
+        var scale = DeviceDpi / 96f;
+        int S(int value) => (int)Math.Round(value * scale);
+        Size = new Size(S(LogicalWidth), S(LogicalHeight));
+        Theme.Frame(this, Theme.Line);
+        Font Face(string family, int size)
+        {
+            var key = (family, size * scale);
+            if (!Fonts.TryGetValue(key, out var font)) Fonts[key] = font = new Font(family, key.Item2, GraphicsUnit.Pixel);
+            return font;
+        }
+
+        var link = new[] { m.Click }
+            .Concat(m.Actions?.Where(a => a.Action == "view").Select(a => a.Url) ?? [])
+            .Append(m.Attachment?.Url)
+            .FirstOrDefault(Display.IsWebLink);
+
+        var stripe = new Panel
+        {
+            Bounds = new Rectangle(0, 0, S(5), Height),
+            BackColor = Theme.PriorityColor(m.Priority),
+        };
+        var title = Line(Display.Title(m), Face(Theme.HeadingFamily, 17), Theme.Text, new Rectangle(S(20), S(14), S(310), S(26)));
+        var body = Line(m.Message ?? "", Face(Theme.BodyFamily, 14), Theme.Muted, new Rectangle(S(20), S(46), S(340), S(58)));
+        var topic = Line(m.Topic, Face(Theme.BodyFamily, 12), Theme.Accent, new Rectangle(S(20), S(112), S(160), S(18)));
+        var time = Line(DateTimeOffset.FromUnixTimeSeconds(m.Time).LocalDateTime.ToString("t") +
+                (m.Priority >= 5 ? "  Urgent" : m.Priority == 4 ? "  High priority" : ""),
+            Face(Theme.BodyFamily, 12), m.Priority >= 4 ? Theme.Urgent : Theme.Muted, new Rectangle(S(20), S(130), S(140), S(18)));
+
+        var close = new FlatButton { Text = "✕", Font = Face(Theme.BodyFamily, 13), Bounds = new Rectangle(S(340), S(12), S(28), S(28)), TabStop = false };
+        close.Click += (_, _) => Dismissed?.Invoke();
+        Controls.AddRange([stripe, close, title, body, topic, time]);
+
+        more.Bounds = new Rectangle(S(160), S(116), S(100), S(30));
+        more.Font = Face(Theme.BodyFamily, 12);
+        more.ForeColor = Theme.Muted;
+        Controls.Add(more);
+
+        if (link is not null)
+        {
+            var open = new FlatButton { Text = "Open link", Primary = true, Font = Face(Theme.BodyFamily, 13), Bounds = new Rectangle(S(270), S(114), S(96), S(32)), TabStop = false };
+            open.Click += (_, _) =>
+            {
+                Process.Start(new ProcessStartInfo(link) { UseShellExecute = true });
+                Dismissed?.Invoke();
+            };
+            Controls.Add(open);
+        }
+
+        // A click anywhere else dismisses the card; a right click dismisses every card.
+        foreach (var control in new Control[] { this, stripe, title, body, topic, time, more })
+        {
+            control.MouseClick += (_, e) =>
+            {
+                if (e.Button == MouseButtons.Right) DismissedAll?.Invoke();
+                else Dismissed?.Invoke();
+            };
+        }
+    }
+
+    public void ShowWaiting(int count) => more.Text = count > 0 ? $"+{count} waiting" : "";
+
+    static Label Line(string text, Font font, Color color, Rectangle bounds) =>
+        new() { Text = text, Font = font, ForeColor = color, Bounds = bounds, AutoEllipsis = true, UseMnemonic = false };
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            const int Topmost = 0x8, ToolWindow = 0x80, NoActivate = 0x08000000;
+            var cp = base.CreateParams;
+            cp.ExStyle |= Topmost | ToolWindow | NoActivate;
+            return cp;
+        }
+    }
+}

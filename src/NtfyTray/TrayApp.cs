@@ -48,23 +48,28 @@ sealed class TrayApp : ApplicationContext
 
         var web = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         web.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
-        // For addresses a message chose: no redirect may lead them somewhere else.
-        var careful = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
-        careful.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        var pictures = Pictures.Client();
         Task<byte[]?> Picture(NtfyMessage m) =>
-            Pictures.Fetch(careful, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+            Pictures.Fetch(pictures, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+        var buttons = Buttons.Client(confirmed: false);
+        var confirmedButtons = Buttons.Client(confirmed: true);
         async void Run(MessageButton button)
         {
             try
             {
-                if (!button.IsRequest) Process.Start(new ProcessStartInfo(button.Url) { UseShellExecute = true });
-                else if (await Buttons.IsLocal(button.Url) && MessageBox.Show(
+                if (!button.IsRequest)
+                {
+                    Process.Start(new ProcessStartInfo(button.Url) { UseShellExecute = true });
+                    return;
+                }
+                var local = await Buttons.IsLocal(button.Url);
+                if (local && MessageBox.Show(
                     $"This message wants to send a {button.Request!.Method ?? "POST"} request to {new Uri(button.Url).Authority}, on your computer or network.\n\nSend it?",
                     "ntfy-desktop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 {
                     return;
                 }
-                else if (await Buttons.Send(careful, button) is { } error)
+                if (await Buttons.Send(local ? confirmedButtons : buttons, button) is { } error)
                 {
                     Notify(AlertRouter.Notice($"\"{button.Label}\" did not work", error + ".", 3));
                 }

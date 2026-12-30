@@ -148,7 +148,7 @@ sealed class PopupForm : Form
             box.Disposed += (_, _) => copy.Dispose();
             box.Image = copy;
         }
-        catch (ArgumentException) { } // Not an image after all; the card stays without it.
+        catch (Exception e) when (e is ArgumentException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException) { } // Not an image after all; the card stays without it.
     }
 
     public void ShowWaiting(int count) => more.Text = count > 0 ? $"+{count} waiting" : "";

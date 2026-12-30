@@ -59,6 +59,40 @@ public static class Buttons
             (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127);
     }
 
+    /// <summary>
+    /// A client for http buttons. It follows no redirect and uses no proxy, and unless you have
+    /// confirmed the request it refuses to connect into your own computer or networks.
+    /// </summary>
+    public static HttpClient Client(bool confirmed)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            UseCookies = false, // Nothing carries over from one message to the next.
+            ConnectCallback = async (context, ct) =>
+            {
+                var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
+                if (!confirmed && addresses.Any(Private)) throw new HttpRequestException("Not confirmed.");
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    // To the addresses just checked, not to the name again.
+                    await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, ct);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+        };
+        var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        return http;
+    }
+
     /// <summary>Makes an http action's request. Null when it was accepted.</summary>
     public static async Task<string?> Send(HttpClient http, MessageButton button)
     {

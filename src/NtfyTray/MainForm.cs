@@ -362,7 +362,7 @@ sealed class MainForm : Form
             preview.Image = new Bitmap(decoded);
             preview.Visible = true;
         }
-        catch (ArgumentException) { } // Not an image after all.
+        catch (Exception e) when (e is ArgumentException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException) { } // Not an image after all.
     }
 
     void OpenSelected()

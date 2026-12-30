@@ -42,22 +42,24 @@ sealed class App : Application
         var window = new MainWindow(settings, feed);
         var web = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         web.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
-        // For addresses a message chose: no redirect may lead them somewhere else.
-        var careful = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        var pictures = Pictures.Client();
         Popups popups = null!;
         Task<byte[]?> Picture(NtfyMessage m) =>
-            Pictures.Fetch(careful, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+            Pictures.Fetch(pictures, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+        var buttons = Buttons.Client(confirmed: false);
+        var confirmedButtons = Buttons.Client(confirmed: true);
         async void Run(MessageButton button)
         {
             try
             {
                 if (!button.IsRequest) { MacStore.OpenLink(button.Url); return; }
-                if (await Buttons.IsLocal(button.Url))
+                var local = await Buttons.IsLocal(button.Url);
+                if (local)
                 {
                     var question = $"This message wants to send a request to {new Uri(button.Url).Authority}, on your computer or network.";
                     if (!await ConfirmWindow.Ask(question)) return;
                 }
-                if (await Buttons.Send(careful, button) is { } error)
+                if (await Buttons.Send(local ? confirmedButtons : buttons, button) is { } error)
                 {
                     popups.Show(AlertRouter.Notice($"\"{button.Label}\" did not work", error + ".", 3));
                 }

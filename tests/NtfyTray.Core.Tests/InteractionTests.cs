@@ -134,11 +134,11 @@ public class InteractionTests
     [Fact]
     public async Task A_picture_is_fetched_with_the_login()
     {
-        var server = new Server(() => new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
+        var server = new Server(() => new(HttpStatusCode.OK) { Content = new ByteArrayContent(PictureSizeTests.Png(2, 2)) });
 
         var bytes = await Pictures.Fetch(new HttpClient(server), Picture("https://mine/file/a.png"), Servers.Login(null, "tk"));
 
-        Assert.Equal([1, 2, 3], bytes);
+        Assert.Equal(PictureSizeTests.Png(2, 2), bytes);
         Assert.Equal("Bearer tk", server.Request!.Headers.Authorization!.ToString());
     }
 

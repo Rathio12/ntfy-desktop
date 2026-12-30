@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net.Http.Headers;
 
 namespace NtfyTray.Core;
@@ -28,6 +29,54 @@ public static class Pictures
             : Path.GetExtension(at.AbsolutePath).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif";
     }
 
+    const long PixelLimit = 20_000_000;
+
+    /// <summary>For pictures: no redirects and no cookies.</summary>
+    public static HttpClient Client()
+    {
+        var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+        {
+            Timeout = TimeSpan.FromSeconds(20),
+        };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        return http;
+    }
+
+    /// <summary>Reads the size from the file's header, so an oversized picture is never decoded.</summary>
+    public static bool Fits(byte[] file)
+    {
+        var (width, height) = Size(file);
+        return width > 0 && height > 0 && width <= PixelLimit && height <= PixelLimit && (long)width * height <= PixelLimit;
+    }
+
+    static (int Width, int Height) Size(ReadOnlySpan<byte> b)
+    {
+        if (b.Length >= 24 && b[0] == 0x89 && b[1..4].SequenceEqual("PNG"u8))
+        {
+            return (BinaryPrimitives.ReadInt32BigEndian(b[16..]), BinaryPrimitives.ReadInt32BigEndian(b[20..]));
+        }
+        if (b.Length >= 10 && b.StartsWith("GIF8"u8))
+        {
+            return (BinaryPrimitives.ReadUInt16LittleEndian(b[6..]), BinaryPrimitives.ReadUInt16LittleEndian(b[8..]));
+        }
+        if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return default;
+        // JPEG: walk the segments to the frame header, which holds the size.
+        for (var at = 2; at + 9 < b.Length;)
+        {
+            if (b[at] != 0xFF) break;
+            var marker = b[at + 1];
+            if (marker == 0xFF) { at++; continue; } // Padding.
+            if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
+            {
+                return (BinaryPrimitives.ReadUInt16BigEndian(b[(at + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(b[(at + 5)..]));
+            }
+            var length = BinaryPrimitives.ReadUInt16BigEndian(b[(at + 2)..]);
+            if (length < 2) break;
+            at += 2 + length;
+        }
+        return default;
+    }
+
     public static async Task<byte[]?> Fetch(HttpClient http, NtfyMessage m, AuthenticationHeaderValue? login)
     {
         if (!CanPreview(m)) return null;
@@ -46,7 +95,8 @@ public static class Pictures
                 if (buffer.Length + read > Limit) return null;
                 buffer.Write(chunk, 0, read);
             }
-            return buffer.ToArray();
+            var bytes = buffer.ToArray();
+            return Fits(bytes) ? bytes : null;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
         {

@@ -15,7 +15,8 @@ public class PictureSizeTests
     }
 
     static byte[] Gif(int width, int height) =>
-        [.. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8)];
+        [.. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0, 0, 0,
+            0x2C, 0, 0, 0, 0, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0, 2, 0, 0x3B];
 
     // An application segment to skip over, then the frame header.
     static byte[] Jpeg(int width, int height) =>

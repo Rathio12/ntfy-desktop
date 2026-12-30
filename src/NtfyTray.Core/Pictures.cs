@@ -55,10 +55,7 @@ public static class Pictures
         {
             return (BinaryPrimitives.ReadInt32BigEndian(b[16..]), BinaryPrimitives.ReadInt32BigEndian(b[20..]));
         }
-        if (b.Length >= 10 && b.StartsWith("GIF8"u8))
-        {
-            return (BinaryPrimitives.ReadUInt16LittleEndian(b[6..]), BinaryPrimitives.ReadUInt16LittleEndian(b[8..]));
-        }
+        if (b.Length >= 13 && b.StartsWith("GIF8"u8)) return Gif(b);
         if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return default;
         // JPEG: walk the segments to the frame header, which holds the size.
         for (var at = 2; at + 9 < b.Length;)
@@ -66,6 +63,8 @@ public static class Pictures
             if (b[at] != 0xFF) break;
             var marker = b[at + 1];
             if (marker == 0xFF) { at++; continue; } // Padding.
+            // Markers that carry no length, or end the header: none belongs before the size.
+            if (marker is 0x00 or 0x01 or (>= 0xD0 and <= 0xDA)) break;
             if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
             {
                 return (BinaryPrimitives.ReadUInt16BigEndian(b[(at + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(b[(at + 5)..]));
@@ -75,6 +74,32 @@ public static class Pictures
             at += 2 + length;
         }
         return default;
+    }
+
+    /// <summary>The screen size, only if there is a frame and every frame lies inside it.</summary>
+    static (int Width, int Height) Gif(ReadOnlySpan<byte> b)
+    {
+        static int Word(ReadOnlySpan<byte> at) => BinaryPrimitives.ReadUInt16LittleEndian(at);
+        static int Table(int flags) => (flags & 0x80) != 0 ? 3 << ((flags & 7) + 1) : 0;
+        var (width, height) = (Word(b[6..]), Word(b[8..]));
+        var frames = 0;
+        for (var at = 13 + Table(b[10]); at < b.Length;)
+        {
+            var block = b[at++];
+            if (block == 0x3B) break; // The end.
+            if (block == 0x2C)
+            {
+                if (at + 10 > b.Length) return default;
+                if (Word(b[at..]) + Word(b[(at + 4)..]) > width || Word(b[(at + 2)..]) + Word(b[(at + 6)..]) > height) return default;
+                frames++;
+                at += 9 + Table(b[at + 8]) + 1; // Descriptor, its colours and the code size.
+            }
+            else if (block == 0x21) at++; // Extension label.
+            else return default;
+            while (at < b.Length && b[at] != 0) at += b[at] + 1; // Data in pieces.
+            at++;
+        }
+        return frames > 0 ? (width, height) : default;
     }
 
     public static async Task<byte[]?> Fetch(HttpClient http, NtfyMessage m, AuthenticationHeaderValue? login)

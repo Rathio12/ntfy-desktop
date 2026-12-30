@@ -25,6 +25,7 @@ sealed class MainWindow : Window
     public event Action? HistoryCleared;
     public event Action<int>? TestRequested;
     public event Action? WebhooksRequested;
+    public event Action? SendRequested;
     public bool Quitting { get; set; }
 
     public MainWindow(Settings settings, Feed feed)
@@ -105,6 +106,10 @@ sealed class MainWindow : Window
         DockPanel.SetDock(clear, Dock.Right);
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         header.Children.Add(clear);
+        var send = Ui.Button("Send message…", () => SendRequested?.Invoke());
+        send.Margin = new Thickness(0, 0, 8, 0);
+        DockPanel.SetDock(send, Dock.Right);
+        header.Children.Add(send);
         header.Children.Add(new StackPanel { Children = { Ui.Label("Messages", 18, bold: true), status } });
 
         messages.ItemTemplate = new FuncDataTemplate<NtfyMessage>((m, _) =>

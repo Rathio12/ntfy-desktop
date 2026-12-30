@@ -13,10 +13,12 @@ sealed class MainForm : Form
     readonly TopicList topics = new() { Dock = DockStyle.Fill, BackColor = Theme.Panel };
     readonly MessageList messages = new() { Dock = DockStyle.Fill, BackColor = Theme.Ground };
     readonly Label empty = Caption("No messages yet. Add a topic on the left.");
-    readonly Panel detail = new() { Dock = DockStyle.Bottom, Height = 180, BackColor = Theme.Panel, Padding = new Padding(16, 12, 16, 12), Visible = false };
+    readonly Panel detail = new() { Dock = DockStyle.Bottom, Height = 200, BackColor = Theme.Panel, Padding = new Padding(16, 12, 16, 12), Visible = false };
     readonly Label detailTitle = new() { Dock = DockStyle.Top, Height = 28, Font = Theme.Strong, ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
     readonly TextBox detailText = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Theme.Panel, ForeColor = Theme.Muted, ScrollBars = ScrollBars.Vertical };
-    readonly FlatButton openLink = new() { Text = "Open link", Primary = true, Size = new Size(104, 32) };
+    readonly FlowLayoutPanel buttonRow = new() { Dock = DockStyle.Bottom, Height = 38, WrapContents = false };
+    readonly PictureBox preview = new() { Dock = DockStyle.Right, Width = 220, SizeMode = PictureBoxSizeMode.Zoom, Visible = false };
+    string? previewing;
     readonly Label status = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Text = "Starting…", UseMnemonic = false };
 
     readonly ComboBox screenList = new()
@@ -38,6 +40,10 @@ sealed class MainForm : Form
     public event Action? ScreenChanged;
     public event Action<int>? TestRequested;
     public event Action? WebhooksRequested;
+    public event Action? SendRequested;
+    public event Action<MessageButton>? ButtonPressed;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<NtfyMessage, Task<byte[]?>>? Picture { get; set; }
 
     public MainForm(Settings settings, Feed feed)
     {
@@ -161,8 +167,9 @@ sealed class MainForm : Form
     {
         var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 14, 12, 12) };
 
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 58, ColumnCount = 2, RowCount = 2 };
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 58, ColumnCount = 3, RowCount = 2 };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 136));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         var heading = Caption("Messages", Theme.Heading, Theme.Text);
         heading.Margin = status.Margin = new Padding(0);
@@ -177,15 +184,15 @@ sealed class MainForm : Form
         header.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         header.Controls.Add(heading, 0, 0);
         header.Controls.Add(status, 0, 1);
-        header.Controls.Add(clear, 1, 0);
+        var send = new FlatButton { Text = "Send message…", Primary = true, Dock = DockStyle.Top, Height = 30, Margin = new Padding(0, 0, 8, 0) };
+        send.Click += (_, _) => SendRequested?.Invoke();
+        header.Controls.Add(send, 1, 0);
+        header.Controls.Add(clear, 2, 0);
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
-        openLink.Margin = new Padding(0, 6, 0, 0);
-        openLink.Click += (_, _) => OpenSelected();
-        actions.Controls.Add(openLink);
         detail.Controls.Add(detailText);
+        detail.Controls.Add(preview);
         detail.Controls.Add(detailTitle);
-        detail.Controls.Add(actions);
+        detail.Controls.Add(buttonRow);
 
         empty.Dock = DockStyle.Fill;
         empty.TextAlign = ContentAlignment.MiddleCenter;
@@ -311,7 +318,8 @@ sealed class MainForm : Form
         var m = Selected;
         detail.Visible = m is not null;
         if (m is null) return;
-        openLink.Visible = Link(m) is not null;
+        ShowButtons(m);
+        ShowPicture(m);
         detailTitle.Text = Display.Title(m);
         string?[] lines =
         [
@@ -320,6 +328,41 @@ sealed class MainForm : Form
             Link(m) is { } link ? $"Link: {link}" : null,
         ];
         detailText.Text = string.Join("\n\n", lines.Where(l => !string.IsNullOrEmpty(l))).ReplaceLineEndings("\r\n");
+    }
+
+    void ShowButtons(NtfyMessage m)
+    {
+        foreach (var old in buttonRow.Controls.Cast<Control>().ToArray()) old.Dispose();
+        foreach (var button in Buttons.For(m))
+        {
+            var control = new FlatButton
+            {
+                Text = button.Label, Primary = buttonRow.Controls.Count == 0, Margin = new Padding(0, LogicalToDeviceUnits(6), LogicalToDeviceUnits(8), 0),
+                Size = LogicalToDeviceUnits(new Size(124, 32)),
+            };
+            control.Click += (_, _) => ButtonPressed?.Invoke(button);
+            buttonRow.Controls.Add(control);
+        }
+    }
+
+    async void ShowPicture(NtfyMessage m)
+    {
+        if (previewing == m.Id) return;
+        previewing = m.Id;
+        preview.Visible = false;
+        preview.Image?.Dispose();
+        preview.Image = null;
+        if (!Pictures.CanPreview(m) || Picture is null) return;
+        var bytes = await Picture(m);
+        if (bytes is null || previewing != m.Id || IsDisposed) return;
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var decoded = Image.FromStream(stream);
+            preview.Image = new Bitmap(decoded);
+            preview.Visible = true;
+        }
+        catch (ArgumentException) { } // Not an image after all.
     }
 
     void OpenSelected()

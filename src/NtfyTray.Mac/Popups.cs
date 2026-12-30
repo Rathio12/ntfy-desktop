@@ -9,7 +9,7 @@ namespace NtfyDesktop.Mac;
 /// Cards stack in the top-right corner of the chosen screen, where macOS puts notifications.
 /// Priority 5 opens a large window in the middle of it instead, one at a time.
 /// </summary>
-sealed class Popups(Settings settings, Screens screens)
+sealed class Popups(Settings settings, Screens screens, Func<NtfyMessage, Task<byte[]?>> picture, Action<MessageButton> run)
 {
     readonly PopupStack<NtfyMessage> stack = new() { Rank = m => Math.Max(0, m.Priority - 3) };
     readonly PopupStack<NtfyMessage> urgent = new() { Capacity = 1 };
@@ -39,7 +39,8 @@ sealed class Popups(Settings settings, Screens screens)
         if (Target is not { } screen) return;
         var area = screen.WorkingArea; // In pixels, while window sizes are in points.
         int Pixels(double points) => (int)(points * screen.Scaling);
-        stack.Capacity = area.Height / Pixels(PopupWindow.CardHeight + 10);
+        var tallest = stack.All.Select(PopupWindow.HeightFor).DefaultIfEmpty(PopupWindow.CardHeight).Max();
+        stack.Capacity = area.Height / Pixels(tallest + 10);
 
         foreach (var gone in windows.Keys.Except(stack.Visible.Concat(urgent.Visible)).ToList())
         {
@@ -51,20 +52,20 @@ sealed class Popups(Settings settings, Screens screens)
         foreach (var message in stack.Visible)
         {
             var isNew = !windows.TryGetValue(message, out var window);
-            if (isNew) windows[message] = window = new PopupWindow(message, () => Dismiss(message), DismissAll);
+            if (isNew) windows[message] = window = new PopupWindow(message, () => Dismiss(message), DismissAll, picture, run);
             window!.Position = new PixelPoint(area.Right - Pixels(PopupWindow.CardWidth + 10), top);
             window.ShowWaiting(message == stack.Visible[^1] ? stack.Waiting : 0);
             if (isNew) window.Show();
-            top += Pixels(PopupWindow.CardHeight + 10);
+            top += Pixels(PopupWindow.HeightFor(message) + 10);
         }
 
         foreach (var message in urgent.Visible)
         {
             var isNew = !windows.TryGetValue(message, out var window);
-            if (isNew) windows[message] = window = new PopupWindow(message, () => Dismiss(message), DismissAll);
+            if (isNew) windows[message] = window = new PopupWindow(message, () => Dismiss(message), DismissAll, picture, run);
             window!.Position = new PixelPoint(
                 area.X + (area.Width - Pixels(PopupWindow.UrgentWidth)) / 2,
-                area.Y + (area.Height - Pixels(PopupWindow.UrgentHeight)) / 2);
+                area.Y + (area.Height - Pixels(PopupWindow.HeightFor(message))) / 2);
             window.ShowWaiting(urgent.Waiting);
             if (isNew) window.Show();
         }

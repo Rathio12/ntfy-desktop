@@ -14,8 +14,12 @@ public static class Pictures
     public static bool CanPreview(NtfyMessage m)
     {
         if (m.Attachment is not { Url: { } url } file || file.Size > Limit) return false;
+        // The login goes along, so only the server's own attachment folder is ever asked.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var at) || !Uri.TryCreate(m.Server, UriKind.Absolute, out var server) ||
-            at.Scheme != server.Scheme || at.Authority != server.Authority)
+            at.Scheme != server.Scheme || at.Authority != server.Authority ||
+            !at.AbsolutePath.StartsWith(server.AbsolutePath.TrimEnd('/') + "/file/", StringComparison.Ordinal) ||
+            at.AbsolutePath.Contains("%2f", StringComparison.OrdinalIgnoreCase) ||
+            at.AbsolutePath.Contains("%5c", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

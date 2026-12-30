@@ -40,7 +40,32 @@ sealed class App : Application
         if (settings.Upgrade()) MacStore.Save("settings.json", settings);
         feed.Adopt(settings.Server);
         var window = new MainWindow(settings, feed);
-        var popups = new Popups(settings, window.Screens);
+        var web = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        web.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        // For addresses a message chose: no redirect may lead them somewhere else.
+        var careful = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        Popups popups = null!;
+        Task<byte[]?> Picture(NtfyMessage m) =>
+            Pictures.Fetch(careful, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+        async void Run(MessageButton button)
+        {
+            try
+            {
+                if (!button.IsRequest) { MacStore.OpenLink(button.Url); return; }
+                if (await Buttons.IsLocal(button.Url))
+                {
+                    var question = $"This message wants to send a request to {new Uri(button.Url).Authority}, on your computer or network.";
+                    if (!await ConfirmWindow.Ask(question)) return;
+                }
+                if (await Buttons.Send(careful, button) is { } error)
+                {
+                    popups.Show(AlertRouter.Notice($"\"{button.Label}\" did not work", error + ".", 3));
+                }
+            }
+            catch (Exception e) { MacStore.Log(e); }
+        }
+        popups = new Popups(settings, window.Screens, Picture, Run);
+        window.SendRequested += () => new SendWindow(settings, web).ShowDialog(window);
         window.Screens.Changed += (_, _) => popups.Arrange();
         var forwarder = new Forwarder(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
         var failureShown = false;

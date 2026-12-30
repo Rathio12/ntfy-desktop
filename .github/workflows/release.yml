@@ -29,7 +29,7 @@ jobs:
           path: artifacts
       - run: |
           cd artifacts/ntfy-desktop-windows-x64 && zip -qr ../../ntfy-desktop-windows-x64.zip . && cd ../..
-          cp artifacts/ntfy-desktop-setup/ntfy-desktop-setup.exe .
+          cp artifacts/*/ntfy-desktop-osx-*.zip artifacts/ntfy-desktop-setup/ntfy-desktop-setup.exe .
       # Lets anyone check that a download was built here from this source.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:

@@ -1,7 +1,10 @@
+using System.Net;
+using System.Net.Sockets;
+
 namespace NtfyTray.Core;
 
 /// <summary>A button under a message: opens a page, or with a request set, calls a web address.</summary>
-public sealed record Button(string Label, string Url, NtfyAction? Request = null, bool Clear = true)
+public sealed record MessageButton(string Label, string Url, NtfyAction? Request = null, bool Clear = true)
 {
     public bool IsRequest => Request is not null;
 }
@@ -12,13 +15,14 @@ public sealed record Button(string Label, string Url, NtfyAction? Request = null
 /// </summary>
 public static class Buttons
 {
-    public static List<Button> For(NtfyMessage m)
+    public static List<MessageButton> For(NtfyMessage m)
     {
-        var buttons = new List<Button>();
+        var buttons = new List<MessageButton>();
         foreach (var action in m.Actions ?? [])
         {
             if (!Display.IsWebLink(action.Url)) continue;
-            var label = string.IsNullOrWhiteSpace(action.Label) ? "Open link" : action.Label;
+            var label = !string.IsNullOrWhiteSpace(action.Label) ? action.Label
+                : action.Action == "http" ? "Send request" : "Open link";
             if (action.Action == "view") buttons.Add(new(label, action.Url!));
             else if (action.Action == "http") buttons.Add(new(label, action.Url!, action, action.Clear));
         }
@@ -27,8 +31,36 @@ public static class Buttons
         return buttons;
     }
 
+    /// <summary>
+    /// True for this computer and its networks, where a stranger's button could reach a router or
+    /// another device. Also true when the name cannot be looked up.
+    /// </summary>
+    public static async Task<bool> IsLocal(string url)
+    {
+        try
+        {
+            var host = new Uri(url).DnsSafeHost;
+            var addresses = IPAddress.TryParse(host, out var one) ? [one] : await Dns.GetHostAddressesAsync(host);
+            return addresses.Length == 0 || addresses.Any(Private);
+        }
+        catch (Exception e) when (e is SocketException or ArgumentException or UriFormatException) { return true; }
+    }
+
+    static bool Private(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (IPAddress.IsLoopback(address)) return true;
+        var b = address.GetAddressBytes();
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || (b[0] & 0xfe) == 0xfc || address.Equals(IPAddress.IPv6Any);
+        }
+        return b[0] is 0 or 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) ||
+            (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127);
+    }
+
     /// <summary>Makes an http action's request. Null when it was accepted.</summary>
-    public static async Task<string?> Send(HttpClient http, Button button)
+    public static async Task<string?> Send(HttpClient http, MessageButton button)
     {
         var action = button.Request!;
         try

@@ -13,6 +13,8 @@ AppId={{6E3B6C1A-9C2B-4F0E-9B8D-2A7E5D1C4F90}
 AppName=ntfy-desktop
 AppVersion={#AppVersion}
 AppPublisher=Rathio12
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=ntfy-desktop setup
 AppPublisherURL=https://github.com/Rathio12/ntfy-desktop
 LicenseFile=..\LICENSE
 ; The app updates itself only when it lives here, so the folder is not offered as a choice.

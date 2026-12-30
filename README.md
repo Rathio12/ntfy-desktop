@@ -14,14 +14,20 @@ It is not affiliated with or endorsed by ntfy.
 | System | Status |
 |--------|--------|
 | Windows 10 (1809) or newer | Tested on Windows 11 |
-| macOS 13 or newer | Source only, **not tested on a Mac** |
+| macOS 13 or newer | **Not tested on a Mac yet.** Built by CI only |
+
+<p align="center"><img src="docs/popup.png" alt="An alert card with a camera picture and buttons" width="380"></p>
 
 ## Features
 
-- Runs in the tray or menu bar and can start at login
-- Popups that stay until you click them, on the screen you choose
+- Popups that stay until you click them, on the screen you choose; priority 5 opens a window in the
+  middle with a 2 second alarm
+- ntfy.sh and your own servers at the same time, with a username and password or an access token
+- Action buttons and picture previews
+- Send messages from the app
 - Catches up on messages sent while the computer was off
 - Forwards alerts to webhooks: Discord, Slack, Microsoft Teams or your own server
+- Runs in the tray or menu bar, starts at login, updates itself on Windows
 - Dark design
 
 ## Install
@@ -31,7 +37,9 @@ Download from the [latest release](https://github.com/Rathio12/ntfy-desktop/rele
 **Windows:** download `ntfy-desktop-setup.exe` and run it. No .NET install is needed. The app is not
 code-signed, so Windows may warn about it. Remove it under Settings, Apps.
 
-**macOS:** there is no Mac download at the moment. The app can be built from source (see Build).
+**macOS:** needs an Apple Silicon Mac (M1 or newer). Unzip the download, move `ntfy-desktop.app` to
+Applications and open it. It is not notarized, so allow it under System Settings,
+Privacy & Security.
 
 ### Security warnings
 
@@ -75,8 +83,8 @@ each post it. Muted topics are not forwarded.
 
 - A computer that is asleep or off receives nothing until it wakes. ntfy.sh keeps messages
   for about 12 hours, so older ones are lost.
-- Action buttons other than "open a link" are not supported.
-- You cannot send messages from the app.
+- The phone apps' "broadcast" actions are Android only and are not shown.
+- Picture previews are limited to 5 MB PNG, JPEG and GIF files.
 
 ## Build
 

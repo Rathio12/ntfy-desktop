@@ -1,3 +1,19 @@
+## 1.2.0
+
+- **Send messages** from the app, with title, priority, tags and a link
+- **Action buttons** on popups and in the history: open a page, or send a request. A request into
+  your own network asks first
+- **Picture previews** for image attachments from the topic's own server
+- Cards name the server when it is not ntfy.sh
+- Security: a server can no longer send alerts for topics you did not ask it for, or hide another
+  server's alert, and a saved login is never moved to a different address
+
+**Windows:** download and run `ntfy-desktop-setup.exe`. The app is not code-signed, so Windows may
+warn you: choose **More info**, then **Run anyway**.
+
+**macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**. Unzip,
+move the app to Applications, and on first launch allow it under System Settings, Privacy & Security.
+
 ## 1.1.0
 
 - A real Windows installer, `ntfy-desktop-setup.exe`, with the license shown during setup

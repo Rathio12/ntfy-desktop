@@ -6,7 +6,7 @@ namespace NtfyTray;
 /// Cards stack in the bottom-right corner of the chosen screen. Priority 5 opens a large window in
 /// the middle of it instead, one at a time.
 /// </summary>
-sealed class Popups(Settings settings)
+sealed class Popups(Settings settings, Func<NtfyMessage, Task<byte[]?>> picture, Action<MessageButton> run)
 {
     readonly PopupStack<NtfyMessage> stack = new() { Rank = m => Math.Max(0, m.Priority - 3) };
     readonly PopupStack<NtfyMessage> urgent = new() { Capacity = 1 };
@@ -50,7 +50,7 @@ sealed class Popups(Settings settings)
         if (stack.Visible.Count > 0)
         {
             // The card height depends on the screen's scaling, known once a card exists.
-            var sample = forms[stack.Visible[0]];
+            var sample = stack.Visible.Select(m => forms[m]).MaxBy(f => f.Height)!;
             var capacity = area.Height / (sample.Height + Gap(sample));
             if (capacity != stack.Capacity)
             {
@@ -90,7 +90,7 @@ sealed class Popups(Settings settings)
         }
         foreach (var message in shown.Where(m => !forms.ContainsKey(m)))
         {
-            var form = new PopupForm(message, screen);
+            var form = new PopupForm(message, screen, picture, run);
             form.Dismissed += () =>
             {
                 stack.Remove(message);

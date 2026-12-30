@@ -93,6 +93,25 @@ public class InteractionTests
         Assert.Equal("{\"open\":false}", server.Body);
     }
 
+    [Fact]
+    public void A_request_button_without_a_label_says_what_it_does() => Assert.Equal("Send request",
+        Buttons.For(With(new NtfyAction { Action = "http", Url = "https://b.example" }))[0].Label);
+
+    [Theory]
+    [InlineData("http://127.0.0.1/x", true)]
+    [InlineData("http://localhost:8080/x", true)]
+    [InlineData("http://192.168.1.1/reboot", true)]
+    [InlineData("http://10.0.0.5/x", true)]
+    [InlineData("http://172.20.0.1/x", true)]
+    [InlineData("http://169.254.169.254/x", true)]
+    [InlineData("http://100.100.1.1/x", true)] // Tailscale and carrier networks.
+    [InlineData("http://[::1]/x", true)]
+    [InlineData("http://[fd00::1]/x", true)]
+    [InlineData("http://no-such-host.invalid/x", true)]
+    [InlineData("http://93.184.216.34/x", false)]
+    public async Task Requests_into_your_own_network_are_confirmed_first(string url, bool local) =>
+        Assert.Equal(local, await Buttons.IsLocal(url));
+
     static NtfyMessage Picture(string url, long? size = 10, string? type = "image/png") => new()
     {
         Server = "https://mine",
@@ -102,6 +121,9 @@ public class InteractionTests
     [Theory]
     [InlineData("https://mine/file/a.png", 10, "image/png", true)]
     [InlineData("https://mine/file/a.jpg", null, null, true)]
+    [InlineData("https://mine/v1/account.png", 10, "image/png", false)] // Only attachments, never other addresses.
+    [InlineData("https://mine/file/..%2Fv1/account.png", 10, "image/png", false)]
+    [InlineData("https://mine/file/../v1/a.png", 10, "image/png", false)]
     [InlineData("https://elsewhere/a.png", 10, "image/png", false)] // Would tell a stranger's server you are online.
     [InlineData("http://mine/file/a.png", 10, "image/png", false)]
     [InlineData("https://mine/file/a.zip", 10, "application/zip", false)]

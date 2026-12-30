@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using Microsoft.Win32;
 using NtfyTray.Core;
@@ -45,7 +46,39 @@ sealed class TrayApp : ApplicationContext
         notifier = new Notifier();
         notifier.Clicked += ShowWindow;
 
-        popups = new Popups(settings);
+        var web = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        web.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        // For addresses a message chose: no redirect may lead them somewhere else.
+        var careful = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        careful.DefaultRequestHeaders.UserAgent.ParseAdd("ntfy-desktop");
+        Task<byte[]?> Picture(NtfyMessage m) =>
+            Pictures.Fetch(careful, m, m.Server is null ? null : settings.LoginFor(m.Server)?.Header());
+        async void Run(MessageButton button)
+        {
+            try
+            {
+                if (!button.IsRequest) Process.Start(new ProcessStartInfo(button.Url) { UseShellExecute = true });
+                else if (await Buttons.IsLocal(button.Url) && MessageBox.Show(
+                    $"This message wants to send a {button.Request!.Method ?? "POST"} request to {new Uri(button.Url).Authority}, on your computer or network.\n\nSend it?",
+                    "ntfy-desktop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    return;
+                }
+                else if (await Buttons.Send(careful, button) is { } error)
+                {
+                    Notify(AlertRouter.Notice($"\"{button.Label}\" did not work", error + ".", 3));
+                }
+            }
+            catch (Exception e) { Program.Log(e); }
+        }
+        popups = new Popups(settings, Picture, Run);
+        window.Picture = Picture;
+        window.ButtonPressed += Run;
+        window.SendRequested += () =>
+        {
+            using var dialog = new SendDialog(settings, web);
+            dialog.ShowDialog(window);
+        };
         window.ScreenChanged += popups.Move;
         window.TestRequested += priority =>
         {

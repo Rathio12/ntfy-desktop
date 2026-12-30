@@ -11,6 +11,7 @@ sealed class PopupWindow : Window
 {
     public const int CardWidth = 380;
     public const int CardHeight = 150;
+    public const int UrgentWidth = 560, UrgentHeight = 300;
 
     readonly TextBlock more = Ui.Label("", 12, Ui.Muted);
 
@@ -21,13 +22,19 @@ sealed class PopupWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         CanResize = false;
-        Width = CardWidth;
-        Height = CardHeight;
+        var urgent = m.Priority >= 5;
+        Width = urgent ? UrgentWidth : CardWidth;
+        Height = urgent ? UrgentHeight : CardHeight;
         Background = Ui.Panel;
 
         var body = Ui.Label(m.Message ?? "", 13, Ui.Muted);
         body.TextWrapping = TextWrapping.Wrap;
-        body.MaxLines = 3;
+        body.MaxLines = urgent ? 6 : 3;
+        if (urgent)
+        {
+            body.FontSize = 17;
+            body.Foreground = Ui.Text;
+        }
         var note = m.Priority >= 5 ? "  Urgent" : m.Priority == 4 ? "  High priority" : "";
 
         var footer = new DockPanel();
@@ -52,7 +59,15 @@ sealed class PopupWindow : Window
             m.Priority >= 4 ? Ui.Urgent : Ui.Muted));
 
         var content = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 6 };
-        content.Children.Add(Ui.Label(Display.Title(m), 16, bold: true));
+        var title = Ui.Label(Display.Title(m), urgent ? 26 : 16, bold: true);
+        if (urgent)
+        {
+            var dismissButton = Ui.Button("Dismiss", dismiss);
+            DockPanel.SetDock(dismissButton, Dock.Right);
+            footer.Children.Insert(0, dismissButton);
+            content.Children.Add(new StackPanel { Children = { Ui.Label("Urgent alert", 15, Ui.Urgent, bold: true), title } });
+        }
+        else content.Children.Add(title);
         Grid.SetRow(body, 1);
         content.Children.Add(body);
         Grid.SetRow(footer, 2);

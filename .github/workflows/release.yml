@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -29,6 +31,10 @@ jobs:
           cd artifacts/ntfy-desktop-windows-x64 && zip -qr ../../ntfy-desktop-windows-x64.zip . && cd ../..
           cp artifacts/*/ntfy-desktop-osx-*.zip .
           sha256sum ntfy-desktop-*.zip > SHA256SUMS.txt
+      # Lets anyone check that a download was built here from this source.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ntfy-desktop-*.zip
       - run: gh release create "$GITHUB_REF_NAME" ntfy-desktop-*.zip SHA256SUMS.txt --title "ntfy-desktop $GITHUB_REF_NAME" --notes-file CHANGELOG.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

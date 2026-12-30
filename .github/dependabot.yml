@@ -10,12 +10,15 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
+    # One branch for everything, gone as soon as it is merged.
     groups:
       nuget:
         patterns: ['*']
-        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

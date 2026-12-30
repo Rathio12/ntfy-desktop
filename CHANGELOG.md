@@ -5,7 +5,7 @@ First release of ntfy-desktop, an unofficial desktop client for
 
 - Runs in the tray (Windows) or menu bar (macOS) and can start at login
 - Popups that stay until clicked, on the screen you choose
-- Priorities 1 to 5, with a 2 second alarm for priority 5
+- Priorities 1 to 5; priority 5 opens a window in the middle of the screen with a 2 second alarm
 - Catches up on messages sent while the computer was off
 - Forwards alerts to Discord, Slack, Microsoft Teams or any webhook, with a test button
 - Dark design

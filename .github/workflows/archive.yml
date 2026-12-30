@@ -1,0 +1,21 @@
+name: archive
+
+# Archives a pull request once it is merged, so the list only shows what is still open.
+# pull_request_target is safe here: nothing from the pull request is checked out or run.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  archive:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          gh api graphql -f id="$PR_ID" -f query='mutation($id: ID!) { archivePullRequest(input: {pullRequestId: $id}) { clientMutationId } }'
+        env:
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          GH_TOKEN: ${{ github.token }}

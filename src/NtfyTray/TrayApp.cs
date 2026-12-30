@@ -190,13 +190,8 @@ sealed class TrayApp : ApplicationContext
 
     void Notify(NtfyMessage message)
     {
-        if (settings.StickyPopups)
-        {
-            popups.Show(message);
-            return;
-        }
-        notifier.Show(message);
-        if (message.Priority >= 5) Sounds.Play(message.Priority);
+        if (settings.StickyPopups || message.Priority >= 5) popups.Show(message);
+        else notifier.Show(message);
     }
 
     void ShowWindow()

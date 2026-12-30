@@ -8,6 +8,11 @@
     <AssemblyName>ntfy-desktop</AssemblyName>
     <ApplicationIcon>..\..\assets\ntfy.ico</ApplicationIcon>
     <Version>1.0.0</Version>
+    <Product>ntfy-desktop</Product>
+    <AssemblyTitle>ntfy-desktop</AssemblyTitle>
+    <Company>Rathio12</Company>
+    <Copyright>Apache License 2.0</Copyright>
+    <Description>Unofficial desktop client for ntfy alerts</Description>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

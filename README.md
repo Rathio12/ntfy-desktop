@@ -35,6 +35,14 @@ code-signed, so Windows may warn about it. Remove it with `Install.cmd -Uninstal
 Applications and open it. It is not notarized, so allow it under System Settings,
 Privacy & Security.
 
+### Security warnings
+
+The downloads are not signed with a paid certificate, so Windows SmartScreen and macOS
+Gatekeeper warn about them the first time. On Windows choose **More info**, then **Run anyway**.
+To check that a download was built by this repository from this source:
+
+    gh attestation verify ntfy-desktop-windows-x64.zip --repo Rathio12/ntfy-desktop
+
 Then type your topic name and press Add. Closing the window keeps the app running.
 
 ## Priorities
@@ -45,7 +53,7 @@ Then type your topic name and press Add. Closing the window keeps the app runnin
 | 2 low | yes | none |
 | 3 default | yes | notify sound |
 | 4 high | red edge, goes ahead of lower ones | warning sound |
-| 5 urgent | red edge, goes ahead of all others | 2 second alarm |
+| 5 urgent | large window in the middle of the screen | 2 second alarm |
 
 Right-click a popup to dismiss all. A switched-off topic is silent.
 
@@ -72,7 +80,7 @@ Needs the .NET 10 SDK.
     dotnet test tests/NtfyTray.Core.Tests
 
     # Windows
-    dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+    dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
     copy installer\* dist\
 
     # macOS (run on a Mac)

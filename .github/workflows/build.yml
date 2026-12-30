@@ -20,7 +20,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/NtfyTray.Core.Tests
-      - run: dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+      - run: dotnet publish src/NtfyTray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
       - run: Copy-Item installer/*, LICENSE, NOTICE dist/
       - uses: actions/upload-artifact@v7
         with:
@@ -45,7 +45,7 @@ jobs:
           name: ntfy-desktop-${{ matrix.rid }}
           path: ntfy-desktop-${{ matrix.rid }}.zip
 
-  # Dependabot's small updates go into dev by themselves once both builds pass.
+  # Dependabot's updates go into dev by themselves once the tests and both builds pass.
   automerge:
     needs: [windows, macos]
     if: github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.user.login == 'dependabot[bot]'
@@ -55,13 +55,13 @@ jobs:
       pull-requests: write
       actions: write
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@v3
-      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        # A merge made by a workflow starts no build by itself, and main needs one.
-        run: |
-          gh pr merge --squash "$PR"
+      # A merge made by a workflow starts no other workflow, so the build and the archiving
+      # that would normally follow are started here.
+      - run: |
+          gh pr merge --squash --delete-branch "$PR"
           gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref dev
+          gh api graphql -f id="$PR_ID" -f query='mutation($id: ID!) { archivePullRequest(input: {pullRequestId: $id}) { clientMutationId } }'
         env:
           PR: ${{ github.event.pull_request.html_url }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
           GH_TOKEN: ${{ github.token }}

@@ -5,10 +5,14 @@ using NtfyTray.Core;
 
 namespace NtfyDesktop.Mac;
 
-/// <summary>Stacks cards in the top-right corner of the chosen screen, where macOS puts notifications.</summary>
+/// <summary>
+/// Cards stack in the top-right corner of the chosen screen, where macOS puts notifications.
+/// Priority 5 opens a large window in the middle of it instead, one at a time.
+/// </summary>
 sealed class Popups(Settings settings, Screens screens)
 {
     readonly PopupStack<NtfyMessage> stack = new() { Rank = m => Math.Max(0, m.Priority - 3) };
+    readonly PopupStack<NtfyMessage> urgent = new() { Capacity = 1 };
     readonly Dictionary<NtfyMessage, PopupWindow> windows = [];
 
     Screen? Target => screens.All.FirstOrDefault(s => s.DisplayName == settings.PopupScreen)
@@ -17,7 +21,7 @@ sealed class Popups(Settings settings, Screens screens)
     public void Show(NtfyMessage message)
     {
         if (message.Priority <= 1) return;
-        stack.Push(message);
+        (message.Priority >= 5 ? urgent : stack).Push(message);
         Arrange();
         Sounds.Play(message.Priority);
     }
@@ -25,6 +29,7 @@ sealed class Popups(Settings settings, Screens screens)
     public void DismissAll()
     {
         stack.Clear();
+        urgent.Clear();
         Sounds.StopAlarm();
         Arrange();
     }
@@ -36,7 +41,7 @@ sealed class Popups(Settings settings, Screens screens)
         int Pixels(double points) => (int)(points * screen.Scaling);
         stack.Capacity = area.Height / Pixels(PopupWindow.CardHeight + 10);
 
-        foreach (var gone in windows.Keys.Except(stack.Visible).ToList())
+        foreach (var gone in windows.Keys.Except(stack.Visible.Concat(urgent.Visible)).ToList())
         {
             windows[gone].Close();
             windows.Remove(gone);
@@ -52,12 +57,24 @@ sealed class Popups(Settings settings, Screens screens)
             if (isNew) window.Show();
             top += Pixels(PopupWindow.CardHeight + 10);
         }
+
+        foreach (var message in urgent.Visible)
+        {
+            var isNew = !windows.TryGetValue(message, out var window);
+            if (isNew) windows[message] = window = new PopupWindow(message, () => Dismiss(message), DismissAll);
+            window!.Position = new PixelPoint(
+                area.X + (area.Width - Pixels(PopupWindow.UrgentWidth)) / 2,
+                area.Y + (area.Height - Pixels(PopupWindow.UrgentHeight)) / 2);
+            window.ShowWaiting(urgent.Waiting);
+            if (isNew) window.Show();
+        }
     }
 
     void Dismiss(NtfyMessage message)
     {
         stack.Remove(message);
-        if (!stack.All.Any(m => m.Priority >= 5)) Sounds.StopAlarm();
+        urgent.Remove(message);
+        if (!urgent.All.Any()) Sounds.StopAlarm();
         Arrange();
     }
 }

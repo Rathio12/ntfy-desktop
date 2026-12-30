@@ -16,7 +16,7 @@ if ((gh repo view $repo --json visibility --jq .visibility) -ne 'PUBLIC') {
 # main only accepts commits whose builds have passed, which means they went through dev.
 # No force pushes or deletion, for the owner too.
 Invoke-Api PUT 'branches/main/protection' @{
-    required_status_checks        = @{ strict = $false; contexts = @('windows', 'macos (osx-arm64)', 'macos (osx-x64)') }
+    required_status_checks        = @{ strict = $false; contexts = @('windows', 'macos') }
     enforce_admins                = $true
     required_pull_request_reviews = $null
     restrictions                  = $null

@@ -49,6 +49,37 @@ jobs:
           name: ntfy-desktop-osx-arm64
           path: ntfy-desktop-osx-arm64.zip
 
+  # Once dev passes, opens a pull request to main and merges it by moving main to the tested
+  # commit, so main only ever holds commits that were built on dev.
+  promote:
+    needs: [windows, macos]
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - run: |
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then exit 0; fi
+          pr=$(gh pr list --base main --head dev --state open --json url --jq '.[0].url // ""')
+          if [ -z "$pr" ]; then
+            pr=$(gh pr create --base main --head dev --title "Merge dev into main" --body "Opened by the build once dev passed.")
+          fi
+          if ! git push origin "$GITHUB_SHA:refs/heads/main"; then
+            echo "::warning::main was not moved. Finish it by hand: $pr"
+            exit 0
+          fi
+          # A push made by a workflow starts no other workflow, so start them here.
+          for workflow in build.yml pages.yml archive.yml; do
+            gh workflow run "$workflow" --ref main
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # Small package updates go into dev by themselves once the tests and builds pass. Major
   # versions and workflow actions wait for a person, because releases update users' PCs.
   automerge:

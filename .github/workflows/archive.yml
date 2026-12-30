@@ -1,6 +1,6 @@
 name: archive
 
-# Archives merged and closed pull requests, so the list only shows what is still open.
+# Archives closed pull requests. GitHub does not allow merged ones to be archived.
 on:
   push:
     branches: [main]
@@ -8,18 +8,22 @@ on:
     - cron: '17 4 * * *'
   workflow_dispatch:
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 jobs:
   archive:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          # GitHub does not let the built-in workflow token archive pull requests.
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Add an ARCHIVE_TOKEN secret to archive pull requests automatically."
+            exit 0
+          fi
           gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -f query='
             query($owner: String!, $name: String!) {
               repository(owner: $owner, name: $name) {
-                pullRequests(states: [MERGED, CLOSED], last: 100) { nodes { id number isArchived } }
+                pullRequests(states: [CLOSED], last: 100) { nodes { id number isArchived } }
               }
             }' --jq '.data.repository.pullRequests.nodes[] | select(.isArchived | not) | "\(.id) \(.number)"' |
           while read -r id number; do
@@ -27,4 +31,4 @@ jobs:
             echo "archived #$number"
           done
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}

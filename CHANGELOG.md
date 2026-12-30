@@ -13,5 +13,5 @@ First release of ntfy-desktop, an unofficial desktop client for
 
 **Windows:** unzip and run `Install.cmd`. The app is not code-signed, so Windows may warn you.
 
-**macOS:** built by CI and **not yet tested on a Mac**. Unzip, move the app to Applications,
+**macOS:** Apple Silicon (M1 or newer) only. Built by CI and **not yet tested on a Mac**. Unzip, move the app to Applications,
 and on first launch allow it under System Settings, Privacy & Security.

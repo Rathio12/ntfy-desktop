@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # A release is built with the version of its tag.
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+  # A release is built with the version of its tag. Not named VERSION: MSBuild would read that itself.
+  APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
 
 jobs:
   windows:
@@ -25,7 +25,7 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet test tests/NtfyTray.Core.Tests
       - shell: bash
-        run: dotnet publish src/NtfyTray -p:Version="${VERSION#v}" -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
+        run: dotnet publish src/NtfyTray -p:Version="${APP_VERSION#v}" -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
       - run: Copy-Item installer/*, LICENSE, NOTICE dist/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
-      - run: VERSION="${VERSION#v}" sh src/NtfyTray.Mac/build-app.sh ${{ matrix.rid }}
+      - run: APP_VERSION="${APP_VERSION#v}" sh src/NtfyTray.Mac/build-app.sh ${{ matrix.rid }}
       # Zipped here because artifacts do not keep the executable bit.
       - run: cp LICENSE NOTICE dist-mac/ && cd dist-mac && zip -qry ../ntfy-desktop-${{ matrix.rid }}.zip .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

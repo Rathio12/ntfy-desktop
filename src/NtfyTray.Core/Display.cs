@@ -19,9 +19,11 @@ public static class Display
         return emojis.Length == 0 ? title : $"{emojis} {title}";
     }
 
-    public static string Source(NtfyMessage m) => m.Server is null or Servers.Default
-        ? m.Topic
-        : $"{m.Topic} on {m.Server[(m.Server.IndexOf("//", StringComparison.Ordinal) + 2)..]}";
+    // Only host and path: an address can carry a password, and this text is posted to webhooks.
+    public static string Source(NtfyMessage m) =>
+        m.Server is null or Servers.Default || !Uri.TryCreate(m.Server, UriKind.Absolute, out var url)
+            ? m.Topic
+            : $"{m.Topic} on {url.Authority}{url.AbsolutePath.TrimEnd('/')}";
 
     public static string PlainTags(NtfyMessage m) =>
         string.Join(", ", (m.Tags ?? []).Where(t => !Emojis.ContainsKey(t)));

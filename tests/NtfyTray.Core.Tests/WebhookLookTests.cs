@@ -62,4 +62,18 @@ public class WebhookLookTests
     public void An_alert_from_no_server_has_no_server_field() => Assert.DoesNotContain(
         Body("https://discord.com/api/webhooks/1/x").GetProperty("embeds")[0].GetProperty("fields").EnumerateArray(),
         f => f.GetProperty("name").GetString() == "Server");
+
+    [Theory]
+    [InlineData("https://discord.com/api/webhooks/1/x")]
+    [InlineData("https://hooks.slack.com/services/x")]
+    [InlineData("https://x.webhook.office.com/hook")]
+    [InlineData("https://example.com/hook")]
+    public void A_password_in_a_server_address_is_never_posted(string url)
+    {
+        var body = Webhook.Payload(url, new NtfyMessage { Topic = "backups", Server = "https://me:hunter2@alerts.example.com/ntfy?auth=s3cret" });
+
+        Assert.DoesNotContain("hunter2", body);
+        Assert.DoesNotContain("s3cret", body);
+        Assert.Contains("alerts.example.com", body);
+    }
 }
